@@ -29,9 +29,13 @@
 # Submit with:  sbatch submit_future_fwi_projected_hazard.sh
 
 . $HOME/.bashrc
+set -e   # any failing command (e.g. a Python error) fails the job
 
 cd /projects/alcaps/bfuchs/wildfire_risk_changes_capacity
 mkdir -p logs
 
-conda activate sup3r
-python future_fwi_projected_hazard.py
+# Call the env's Python directly. `conda activate` stopped working in batch
+# jobs in Nov 2026 ("conda: command not found" after the cluster's conda
+# module changed), and the job then ran without numpy yet reported COMPLETED.
+PY=/home/rrolph/.conda-envs/sup3r/bin/python
+$PY future_fwi_projected_hazard.py

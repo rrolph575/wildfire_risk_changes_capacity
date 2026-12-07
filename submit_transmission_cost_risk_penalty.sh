@@ -27,11 +27,15 @@
 # Submit with:  sbatch submit_transmission_cost_risk_penalty.sh
 
 . $HOME/.bashrc
+set -e   # any failing command (e.g. a Python error) fails the job
 
 cd /projects/alcaps/bfuchs/wildfire_risk_changes_capacity
 mkdir -p logs
 
-conda activate rev
+# Call the env's Python directly. `conda activate` stopped working in batch
+# jobs in Nov 2026 ("conda: command not found" after the cluster's conda
+# module changed), and the job then ran without numpy yet reported COMPLETED.
+PY=/home/rrolph/.conda-envs/rev/bin/python
 
 # Sources to rebuild, space separated. Override at submit time with e.g.
 #   sbatch --export=ALL,SOURCES="future_with_fuel" submit_transmission_cost_risk_penalty.sh
@@ -39,6 +43,6 @@ conda activate rev
 # products do not use fuel, so re-running them just rewrites identical output.
 for src in ${SOURCES:-historical future future_with_fuel}; do
     echo "===================== RISK_SOURCE = $src ====================="
-    RISK_SOURCE=$src python transmission_cost_risk_penalty.py
+    RISK_SOURCE=$src $PY transmission_cost_risk_penalty.py
     echo
 done

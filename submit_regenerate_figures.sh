@@ -21,15 +21,19 @@
 # Submit with:  sbatch submit_regenerate_figures.sh
 
 . $HOME/.bashrc
+set -e   # any failing command (e.g. a Python error) fails the job
 
 cd /projects/alcaps/bfuchs/wildfire_risk_changes_capacity
 mkdir -p logs
 
-conda activate rev
+# Call the env's Python directly. `conda activate` stopped working in batch
+# jobs in Nov 2026 ("conda: command not found" after the cluster's conda
+# module changed), and the job then ran without numpy yet reported COMPLETED.
+PY=/home/rrolph/.conda-envs/rev/bin/python
 
 for src in ${SOURCES:-historical future future_with_fuel}; do
     echo "===================== RISK_SOURCE = $src ====================="
-    RISK_SOURCE=$src python plot_cost_penalty_explainer.py
-    RISK_SOURCE=$src python plot_route_cost_summary.py
+    RISK_SOURCE=$src $PY plot_cost_penalty_explainer.py
+    RISK_SOURCE=$src $PY plot_route_cost_summary.py
     echo
 done

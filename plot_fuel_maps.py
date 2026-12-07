@@ -48,8 +48,9 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.colors import ListedColormap
 
-from regional_absolute_risk_maps import (grid_step, REGIONS, CLASS_ORDER,
-                                         OCEAN_COLOR, LAND_COLOR, STATES_PATH)
+from regional_absolute_risk_maps import (grid_step, make_grid, REGIONS,
+                                         CLASS_ORDER, OCEAN_COLOR, LAND_COLOR,
+                                         STATES_PATH)
 
 PROJ = "/projects/alcaps/bfuchs/wildfire_risk_changes_capacity"
 PRODUCT_DIR = os.path.join(PROJ, "outputs", "risk_future_with_fuel")
@@ -80,14 +81,17 @@ def rasterize_f(lon, lat, values, grid, step):
     The shared helper masks on `< 0`, which is correct for class codes but
     would silently drop legitimate zero fractions here. This masks on NaN
     instead, so a cell that is genuinely 0% shrub still draws."""
-    col = np.rint((lon - grid["lon0"]) / step).astype(int)
-    row = np.rint((lat - grid["lat0"]) / step).astype(int)
+    # Per-axis spacing from make_grid(); `step` is the fallback for a grid
+    # dict without dx/dy. See make_grid() for why one shared step is wrong.
+    dx, dy = grid.get("dx", step), grid.get("dy", step)
+    col = np.rint((lon - grid["lon0"]) / dx).astype(int)
+    row = np.rint((lat - grid["lat0"]) / dy).astype(int)
     img = np.full((grid["ny"], grid["nx"]), np.nan, dtype="float64")
     img[row, col] = values
-    extent = [grid["lon0"] - step / 2,
-              grid["lon0"] + (grid["nx"] - 0.5) * step,
-              grid["lat0"] - step / 2,
-              grid["lat0"] + (grid["ny"] - 0.5) * step]
+    extent = [grid["lon0"] - dx / 2,
+              grid["lon0"] + (grid["nx"] - 0.5) * dx,
+              grid["lat0"] - dy / 2,
+              grid["lat0"] + (grid["ny"] - 0.5) * dy]
     return np.ma.masked_invalid(img), extent
 
 
@@ -124,10 +128,7 @@ def figures(d):
     (x0, x1), (y0, y1) = cfg["xlim"], cfg["ylim"]
     step = grid_step(d.lon.to_numpy(), d.lat.to_numpy())
     lon, lat = d.lon.to_numpy(), d.lat.to_numpy()
-    lon0, lat0 = float(lon.min()), float(lat.min())
-    grid = {"lon0": lon0, "lat0": lat0,
-            "nx": int(np.rint((lon.max() - lon0) / step)) + 1,
-            "ny": int(np.rint((lat.max() - lat0) / step)) + 1}
+    grid = make_grid(lon, lat)
     states = gpd.read_file(STATES_PATH).to_crs(4326)
     aspect = (y1 - y0) / (x1 - x0)
 

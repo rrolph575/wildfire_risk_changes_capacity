@@ -1,11 +1,15 @@
 #!/bin/bash
 
 #SBATCH --account=alcaps
-#SBATCH --partition=debug          # debug caps walltime at 1h; run is ~7 min
-#SBATCH --time=0-01:00:00   # ~7 min per source; 3 sources ~21 min
+#SBATCH --partition=standard  # SoCal needs more than debug's 1 h cap
+#SBATCH --time=0-16:00:00     # TVA: 5-15 min per source. SoCal (35,439 routes,
+                              # ~50x TVA's total route length): estimated 4-12 h
+                              # for ONE source -- unmeasured, so generous. For
+                              # several SoCal sources raise toward the 48 h max.
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --mem=8000                 # measured peak 1.03 GB; 8 GB is ample
+#SBATCH --mem=32000           # MB. TVA measured peak 1.03 GB; SoCal's cost
+                              # windows are ~4x larger, so 32 GB for headroom
 #SBATCH --mail-user=rebecca.fuchs@nlr.gov
 #SBATCH --mail-type=FAIL
 #SBATCH --job-name=route_risk_cost
@@ -28,16 +32,20 @@
 # Submit with:  sbatch submit_route_risk_cost_analysis.sh
 
 . $HOME/.bashrc
+set -e   # any failing command (e.g. a Python error) fails the job
 
 cd /projects/alcaps/bfuchs/wildfire_risk_changes_capacity
 mkdir -p logs
 
-conda activate rev
+# Call the env's Python directly. `conda activate` stopped working in batch
+# jobs in Nov 2026 ("conda: command not found" after the cluster's conda
+# module changed), and the job then ran without numpy yet reported COMPLETED.
+PY=/home/rrolph/.conda-envs/rev/bin/python
 
 # Sources to re-cost, space separated. Override at submit time with e.g.
 #   sbatch --export=ALL,SOURCES="future_with_fuel" submit_route_risk_cost_analysis.sh
 for src in ${SOURCES:-historical future future_with_fuel}; do
     echo "===================== RISK_SOURCE = $src ====================="
-    RISK_SOURCE=$src python route_risk_cost_analysis.py
+    RISK_SOURCE=$src $PY route_risk_cost_analysis.py
     echo
 done

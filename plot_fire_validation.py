@@ -40,7 +40,8 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.colors import ListedColormap
 
-from regional_absolute_risk_maps import (grid_step, REGIONS, CLASS_ORDER,
+from regional_absolute_risk_maps import (grid_step, make_grid, REGIONS,
+                                         CLASS_ORDER,
                                          CLASS_COLORS, OCEAN_COLOR,
                                          LAND_COLOR, STATES_PATH)
 from plot_fuel_maps import rasterize_f, load as load_region
@@ -65,10 +66,7 @@ def main():
 
     step = grid_step(d.lon.to_numpy(), d.lat.to_numpy())
     lon, lat = d.lon.to_numpy(), d.lat.to_numpy()
-    lon0, lat0 = float(lon.min()), float(lat.min())
-    grid = {"lon0": lon0, "lat0": lat0,
-            "nx": int(np.rint((lon.max() - lon0) / step)) + 1,
-            "ny": int(np.rint((lat.max() - lat0) / step)) + 1}
+    grid = make_grid(lon, lat)
     states = gpd.read_file(STATES_PATH).to_crs(4326)
 
     # cells overlapping the burn, for the caption

@@ -88,6 +88,10 @@ PERCENTILES = [90, 95, 98]         # future percentile VALUES to compute
 #
 # REGENERATE THOSE CLASSES => UPDATE THESE NUMBERS.
 # Last synced 2026-08-18 against the 2026-08-05 fwi_tc re-release.
+# Re-checked 2026-11-04 when the SoCal box was expanded to the routing extent:
+# the SoCal values are deliberately unchanged, because SoCal's cutoffs are now
+# PINNED at these original-box values (PINNED_CUTOFFS in
+# regional_absolute_risk_maps.py) rather than re-derived on the bigger box.
 ABS_THRESHOLDS = {
     "tva_low": 35.134499, "tva_medium": 38.780228, "tva_high": 40.775414,
     "socal_low": 98.709900, "socal_medium": 111.765953, "socal_high": 125.249133,
