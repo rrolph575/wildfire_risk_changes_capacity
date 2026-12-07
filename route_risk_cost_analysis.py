@@ -48,8 +48,13 @@ Outputs (to OUT_DIR):
   * tva_route_endpoint_costs.csv -- the slim one: each route's two endpoints in
         lat/lon with its total cost before and after the wildfire penalty, on
         the routing pipeline's own cost basis. Start here.
+  * tva_route_class_costs.csv -- same rows as the endpoint file, plus each
+        route's ORIGINAL cost split by risk class (orig_cost_none / _low /
+        _medium / _high / _outside). Input to route_cost_sensitivity.py,
+        which reprices every route for any set of multipliers in seconds.
   * tva_route_risk_cost.csv   -- one row per route: length, original cost,
-        adjusted cost, % increase, and the share of the route in each class.
+        adjusted cost, % increase, and the share of the route in each class
+        (frac_* = share of CELLS, not of cost).
   * tva_route_risk_cost.gpkg  -- the same, with the route geometries.
   * tva_route_risk_cost.png   -- routes coloured by % cost increase, plus the
         distribution across all routes.
@@ -91,6 +96,7 @@ STATES_PATH = "/projects/rev/projects/scapes/maps/conus_state_boundaries.gpkg"
 STEP_M = 45.0                     # sampling interval along each route
 CLASS_ORDER = ["none", "low", "medium", "high"]
 MULTIPLIERS = [1.0, 1.1, 1.3, 1.5]
+MULT_ARR = np.array(MULTIPLIERS)
 CLASS_COLORS = {"none": "#cfcfcf", "low": "#fc9272",
                 "medium": "#ef3b2c", "high": "#99000d"}
 TAG = f"{REGION}_route_risk_cost"
@@ -131,6 +137,7 @@ def main():
         orig = s.read(1, window=Window(int(c0), int(r0), ncol, nrow))
 
     rows = []
+    max_dev = [0.0]          # worst |adj/orig - nearest multiplier| seen
     for i, g in enumerate(routes.geometry):
         rr, cc = route_cells(g, tr, nrow, ncol)
         o = orig[rr, cc].astype("float64")
@@ -141,6 +148,24 @@ def main():
         mult = np.where(o > 0, d / np.where(o == 0, 1.0, o), 1.0)
         share = {c: float(np.isclose(mult, m, atol=0.02).mean())
                  for c, m in zip(CLASS_ORDER, MULTIPLIERS)}
+
+        # ORIGINAL cost summed per risk class (added 2026-11-24 for the
+        # multiplier sensitivities). frac_* above counts CELLS, which is not the
+        # same as cost when the expensive cells sit in one class. With these,
+        # any multiplier set m reprices a route exactly as
+        #     sum_c m_c * orig_cost_<c>  +  orig_cost_outside
+        # See route_cost_sensitivity.py. Each cell's class is the multiplier
+        # nearest its adj/orig ratio. Cells outside the risk region are kept
+        # separate: they are always charged x1.0.
+        inside = ~outside
+        cls = np.argmin(np.abs(mult[:, None] - MULT_ARR[None, :]), axis=1)
+        class_cost = {f"orig_cost_{c}": float(o[inside & (cls == k)].sum())
+                      for k, c in enumerate(CLASS_ORDER)}
+        class_cost["orig_cost_outside"] = float(o[outside].sum())
+        if inside.any():
+            dev = float(np.abs(mult - MULT_ARR[cls])[inside].max())
+            max_dev[0] = max(max_dev[0], dev)
+
         rows.append({
             "n_cells": int(rr.size),
             "cells_outside_region": int(outside.sum()),
@@ -148,13 +173,19 @@ def main():
             "adj_cost_sum": d.sum(),
             "pct_increase": 100.0 * (d.sum() / o.sum() - 1.0) if o.sum() else np.nan,
             **{f"frac_{c}": share[c] for c in CLASS_ORDER},
+            **class_cost,
         })
         if (i + 1) % 250 == 0:
             print(f"  {i+1:,}/{len(routes):,}", end="\r")
 
+    print(f"\n  class lookup: worst |adj/orig - nearest multiplier| = "
+          f"{max_dev[0]:.4g} (near 0 means every cell matched a class cleanly)")
+    all_rows = pd.DataFrame(rows)
+    class_cols = [c for c in all_rows.columns if c.startswith("orig_cost_")
+                  and c != "orig_cost_sum"]
     res = pd.concat([routes[["start_BusName", "end_BusName", "length_km",
                              "voltage", "cost", "rid"]].reset_index(drop=True),
-                     pd.DataFrame(rows)], axis=1)
+                     all_rows.drop(columns=class_cols)], axis=1)
     res["added_cost"] = res["adj_cost_sum"] - res["orig_cost_sum"]
     # Absolute figures on the ROUTING PIPELINE's cost basis: take its own `cost`
     # for the route and scale by the percentage measured here. This is the pair
@@ -186,6 +217,19 @@ def main():
     ends_csv = os.path.join(PRODUCT_DIR, f"{REGION}_route_endpoint_costs.csv")
     ends.to_csv(ends_csv, index=False)
     print(f"  saved -> {ends_csv}")
+
+    # Per-class original cost, the input to route_cost_sensitivity.py. Same
+    # rows and order as the endpoint file, plus what is needed to rebuild it.
+    class_df = pd.concat([ends.drop(columns=["cost_after_penalty",
+                                             "added_cost", "pct_increase"]),
+                          res[["rid", "orig_cost_sum"]],
+                          all_rows[class_cols]], axis=1)
+    gap = (class_df[class_cols].sum(axis=1)
+           - class_df["orig_cost_sum"]).abs().max()
+    print(f"  class costs: max |sum of classes - orig_cost_sum| = {gap:.4g}")
+    class_csv = os.path.join(PRODUCT_DIR, f"{REGION}_route_class_costs.csv")
+    class_df.to_csv(class_csv, index=False)
+    print(f"  saved -> {class_csv}")
     gdf = gpd.GeoDataFrame(res.copy(), geometry=routes.geometry.values,
                            crs=routes.crs)
     out_gpkg = os.path.join(PRODUCT_DIR, f"{TAG}.gpkg")

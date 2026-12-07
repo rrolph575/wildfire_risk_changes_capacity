@@ -9,26 +9,35 @@ them here means adding a region is one edit, not two that can drift apart.
     routes_csv   route endpoints, used to drop routes leaving the region
     routes_gpkg  the routed LineStrings, re-costed by route_risk_cost_analysis
 
-SOCAL IS NOT WIRED UP YET -- deliberately left as None rather than guessed.
-The TVA cost surface is a TVA routing product: it carries values over SoCal but
-was never built or validated for that region, so pointing SoCal at it would
-produce numbers that look plausible and mean nothing. When the SoCal products
-arrive from the transmission team, fill the three paths in below and both
-scripts work with no further changes.
+COST SURFACE: ONE FILE FOR BOTH REGIONS. The routing pipeline builds a single
+full-CONUS cost surface from the same input layers for every region. mrivers
+confirmed this on 2026-11-04 ("the agg_cost.tif and final_routing_layer.tif
+are the same for southern California and TVA since I used the same input
+layers"). Both regions read a local copy in data/routing/. Its source, sha256,
+and the reason for the copy are in data/routing/README.md.
+
+SOCAL routes come from the sc_lcp routing run (named sc_lcp_test_4 until
+2026-11-04), which was split into 500 parts. routes_gpkg is the merged file:
+combine_route.py in that folder joins the 500 part gpkgs into 35,439 routes.
 """
 
+import os
+
 _REV = "/kfs2/projects/rev/projects/sienna_transmission"
+_SC = f"{_REV}/sc_lcp"
+_COST = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                     "data", "routing", "lcp_default_agg_costs_conus_90m.tif")
 
 REGION_INPUTS = {
     "tva": {
-        "cost_tif":    f"{_REV}/tva_lcp/tva_lcp_default_agg_costs.tif",
+        "cost_tif":    _COST,
         "routes_csv":  f"{_REV}/tva_lcp/tva_routes.csv",
         "routes_gpkg": f"{_REV}/tva_lcp/tva_lcp_route_points.gpkg",
     },
     "socal": {
-        "cost_tif":    None,   # PENDING -- see module docstring
-        "routes_csv":  None,   # PENDING
-        "routes_gpkg": None,   # PENDING
+        "cost_tif":    _COST,
+        "routes_csv":  f"{_REV}/data/sc_routes.csv",
+        "routes_gpkg": f"{_SC}/sc_lcp_route_points.gpkg",
     },
 }
 
@@ -47,8 +56,5 @@ def region_input(region, key):
         raise SystemExit(
             f"REGION={region} has no '{key}' yet.\n"
             f"  The {region} routing products have not been supplied. Add the "
-            f"path to REGION_INPUTS in region_inputs.py once they arrive.\n"
-            f"  Do NOT substitute the TVA cost surface: it covers the SoCal "
-            f"extent but was not built for it, so the numbers would be "
-            f"meaningless rather than absent.")
+            f"path to REGION_INPUTS in region_inputs.py once they arrive.")
     return path

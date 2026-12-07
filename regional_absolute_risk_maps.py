@@ -111,7 +111,10 @@ WHP_PATH = ("/projects/rev/projects/ntps/fy26/underground_transmission/data/"
 #   "future"     -- 2025-2059 ssp245, from FUTURE_NPZ `fut_pct_maps`, built by
 #                   future_fwi_projected_hazard.py. Cutoffs are NOT re-derived:
 #                   they are held fixed at the historical ones (see below).
-FIELD_SOURCE = "future"
+# Env-overridable so the README's run order works as written:
+#   FIELD_SOURCE=historical python regional_absolute_risk_maps.py
+# Before 2026-11-04 this was hardcoded and the env var was silently ignored.
+FIELD_SOURCE = os.environ.get("FIELD_SOURCE", "future")
 
 _PROJ = "/projects/alcaps/bfuchs/wildfire_risk_changes_capacity"
 FUTURE_NPZ = os.path.join(_PROJ, "outputs", "risk_future",
@@ -141,6 +144,30 @@ CLASS_QUANTILES = {"low": 50, "medium": 75, "high": 90}
 # products cannot drift apart.
 FIXED_CUTOFFS = None
 
+# Per-region cutoffs PINNED for the historical pass instead of derived. Any
+# listed region keeps these numbers; every other one is derived as usual.
+# (The future pass is unaffected: it reads every region's cutoffs back from the
+# historical gpkg, so it inherits these.)
+#
+# SoCal is pinned at the cutoffs derived from its ORIGINAL box (lon -121..-114,
+# lat 32.5..35.5, 2026-08-18 sync against the 2026-08-05 fwi_tc). On 2026-11-04
+# the box was expanded to cover the full routing extent. Re-deriving on the
+# bigger box dropped the cutoffs to 89.7 / 99.5 / 110.1 and promoted 52% of the
+# original cells by one class (high 10% -> 27%), purely because desert was added
+# to the ranking. Pinning keeps every original-box cell's class unchanged and
+# applies the same yardstick to the added ground. The cost: SoCal is no longer
+# a 50/25/15/10 split -- the whole new box comes out ~73/18/6/3.
+PINNED_CUTOFFS = {
+    "socal": {"low": 98.709900, "medium": 111.765953, "high": 125.249133},
+}
+
+# The lat/lon box each pinned region's cutoffs were derived from, drawn as a
+# dashed outline on that region's maps. The cutoffs above are the 50th/75th/
+# 90th-percentile hist-p98 FWI of the land cells inside it.
+REFERENCE_BOXES = {
+    "socal": {"xlim": (-121.0, -114.0), "ylim": (32.5, 35.5)},
+}
+
 CLASS_ORDER = ["none", "low", "medium", "high"]
 # Sequential ramp: one hue, light -> dark, with a neutral grey for the "none"
 # class. Monotonic in lightness so the order survives greyscale and CVD.
@@ -156,12 +183,17 @@ OCEAN_COLOR = "#dbe7f0"
 LAND_COLOR = "#fbfaf7"
 
 # Region extents (lon/lat, EPSG:4326). TVA is the bus span from
-# tva_bus_geographic_data.csv padded ~0.25 deg; SoCal is a standard box. See
+# tva_bus_geographic_data.csv padded ~0.25 deg. SoCal is the full extent of the
+# routed lines in sienna_transmission/sc_lcp_test_4/sc_lcp_route_points.gpkg
+# (lon -122.50..-107.10, lat 31.32..42.28) padded ~0.5 deg, so every route lies
+# inside the risk coverage and none loses an unpenalised stretch off the edge.
+# It was the standard box lon -121..-114, lat 32.5..35.5 until 2026-11-04;
+# products built on that box are in git history up to cee4e04. See
 # documentation_and_summaries/summary_of_methods_absolute_regional_thresholds.md
 # -- the boxes are load-bearing, since the cutoffs come from the cells inside.
 REGIONS = {
-    "socal": {"label": "Southern California",
-              "xlim": (-121.0, -114.0), "ylim": (32.5, 35.5)},
+    "socal": {"label": "Southern California routing area",
+              "xlim": (-123.0, -106.5), "ylim": (31.0, 42.5)},
     "tva":   {"label": "TVA coverage area",
               "xlim": (-90.30, -82.55), "ylim": (33.05, 37.51)},
 }
@@ -302,10 +334,7 @@ def region_cells(name, cfg, common):
     inreg = (lon >= x0) & (lon <= x1) & (lat >= y0) & (lat <= y1)
     lon_s, lat_s, P_s = lon[inreg], lat[inreg], P[inreg]
 
-    lon0, lat0 = float(lon_s.min()), float(lat_s.min())
-    grid = {"lon0": lon0, "lat0": lat0,
-            "nx": int(np.rint((lon_s.max() - lon0) / step)) + 1,
-            "ny": int(np.rint((lat_s.max() - lat0) / step)) + 1}
+    grid = make_grid(lon_s, lat_s)
 
     days_s = None
     if common.get("days") is not None:
@@ -320,6 +349,8 @@ def region_cells(name, cfg, common):
 
     if FIXED_CUTOFFS is not None:
         cuts = {k: float(v) for k, v in FIXED_CUTOFFS[name].items()}
+    elif name in PINNED_CUTOFFS:
+        cuts = {k: float(v) for k, v in PINNED_CUTOFFS[name].items()}
     else:
         cuts = {k: float(np.percentile(P_s, q))
                 for k, q in CLASS_QUANTILES.items()}
@@ -332,6 +363,25 @@ def region_cells(name, cfg, common):
             "cuts": cuts, "level": level, "grid": grid, "days": days_s}
 
 
+def make_grid(lon, lat):
+    """Origin, per-axis spacing and shape of the regular lon/lat lattice the
+    cells sit on. Shared by every map script so they all tile the same way.
+
+    The spacing is PER AXIS on purpose. The lon and lat steps differ slightly
+    (~0.02812 vs ~0.02808 deg), and grid_step() returns their median. Using
+    that one shared step drifts by ~0.0007 cell per column. On the 2026-11-04
+    SoCal box (588 columns) that rounded two cells into one column and left an
+    empty white stripe at lon -109.28. The old ~250-column box never drifted
+    far enough to show it."""
+    lon, lat = np.asarray(lon), np.asarray(lat)
+    dx = float(np.median(np.diff(np.unique(np.round(lon, 6)))))
+    dy = float(np.median(np.diff(np.unique(np.round(lat, 6)))))
+    lon0, lat0 = float(lon.min()), float(lat.min())
+    return {"lon0": lon0, "lat0": lat0, "dx": dx, "dy": dy,
+            "nx": int(np.rint((lon.max() - lon0) / dx)) + 1,
+            "ny": int(np.rint((lat.max() - lat0) / dy)) + 1}
+
+
 def rasterize(r, code, step):
     """Per-cell integer codes painted onto the region's regular grid.
 
@@ -341,12 +391,15 @@ def rasterize(r, code, step):
     value (ocean, outside CONUS) stay masked and let the basemap show through.
     """
     g = r["grid"]
-    col = np.rint((r["lon"] - g["lon0"]) / step).astype(int)
-    row = np.rint((r["lat"] - g["lat0"]) / step).astype(int)
+    # Per-axis spacing from make_grid(); `step` is the fallback for any
+    # caller that builds its own grid dict without dx/dy.
+    dx, dy = g.get("dx", step), g.get("dy", step)
+    col = np.rint((r["lon"] - g["lon0"]) / dx).astype(int)
+    row = np.rint((r["lat"] - g["lat0"]) / dy).astype(int)
     img = np.full((g["ny"], g["nx"]), -1, dtype=np.int16)
     img[row, col] = code
-    extent = [g["lon0"] - step / 2, g["lon0"] + (g["nx"] - 0.5) * step,
-              g["lat0"] - step / 2, g["lat0"] + (g["ny"] - 0.5) * step]
+    extent = [g["lon0"] - dx / 2, g["lon0"] + (g["nx"] - 0.5) * dx,
+              g["lat0"] - dy / 2, g["lat0"] + (g["ny"] - 0.5) * dy]
     return np.ma.masked_less(img, 0), extent
 
 
@@ -411,6 +464,21 @@ def plot_region(name, cfg, common, with_burnable):
         countries.boundary.plot(ax=ax, color="0.2", linewidth=0.8, zorder=4)
     states.boundary.plot(ax=ax, color="0.35", linewidth=0.4, zorder=4)
 
+    # Where the cutoffs came from, for regions whose cutoffs are pinned.
+    if name in REFERENCE_BOXES:
+        from matplotlib.patches import Rectangle
+        (rx0, rx1), (ry0, ry1) = (REFERENCE_BOXES[name]["xlim"],
+                                  REFERENCE_BOXES[name]["ylim"])
+        ax.add_patch(Rectangle((rx0, ry0), rx1 - rx0, ry1 - ry0, fill=False,
+                               edgecolor="black", linewidth=1.6,
+                               linestyle=(0, (6, 3)), zorder=5))
+        ax.text(rx0 + 0.1, ry1 + 0.1,
+                f"cutoff reference box (lon {rx0:g} to {rx1:g}, "
+                f"lat {ry0:g} to {ry1:g})",
+                fontsize=8.5, ha="left", va="bottom", zorder=6,
+                bbox=dict(facecolor="white", edgecolor="none", alpha=0.85,
+                          pad=1.5))
+
     # Legend carries the actual cutoff numbers and the class shares, so the
     # figure is readable without the caption. One row, so the ramp is read in
     # order none -> high.
@@ -426,10 +494,15 @@ def plot_region(name, cfg, common, with_burnable):
 
     ax.set_xlabel("Longitude"); ax.set_ylabel("Latitude")
     ax.set_xticks([]); ax.set_yticks([])
-    how = ("cutoffs are this region's "
-           f"{CLASS_QUANTILES['low']}th/{CLASS_QUANTILES['medium']}th/"
-           f"{CLASS_QUANTILES['high']}th-percentile cells"
-           if FIXED_CUTOFFS is None else "fixed cutoffs")
+    if FIXED_CUTOFFS is not None:
+        how = "fixed cutoffs"
+    elif name in PINNED_CUTOFFS:
+        how = ("cutoffs are the 50th/75th/90th-percentile cells "
+               "inside the dashed box")
+    else:
+        how = ("cutoffs are this region's "
+               f"{CLASS_QUANTILES['low']}th/{CLASS_QUANTILES['medium']}th/"
+               f"{CLASS_QUANTILES['high']}th-percentile cells")
     ax.set_title(f"class labels are FWI cutoffs; share is {denom_lbl}; {how}",
                  fontsize=9)
 

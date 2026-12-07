@@ -92,8 +92,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.colors import ListedColormap
+from matplotlib.patches import Rectangle
 
-from regional_absolute_risk_maps import (rasterize, grid_step, REGIONS,
+from regional_absolute_risk_maps import (rasterize, grid_step, make_grid,
+                                         REGIONS, REFERENCE_BOXES,
                                          CLASS_ORDER, CLASS_COLORS,
                                          OCEAN_COLOR, LAND_COLOR, STATES_PATH)
 
@@ -130,7 +132,25 @@ def build():
 
     d["fuel_index"] = (d.frac_SH + d.frac_GS + d.frac_TU + d.frac_TL
                        + GRASS_WEIGHT * d.frac_GR)
-    q1, q2 = d["fuel_index"].quantile(list(FUEL_QUANTILES))
+    # Fuel terciles come from the cells inside the region's REFERENCE BOX when
+    # it has one (SoCal), not from the whole region. This matches the
+    # fire-weather cutoffs, which SoCal pins to the same box. The SoCal box was
+    # expanded on 2026-11-04 to cover the routing extent; taking terciles over
+    # the bigger box would let the added desert drag the cutoffs down and push
+    # original-box cells up a fuel class purely because of where the box edge
+    # is. Computed live rather than hard-coded, so the cutoffs follow the box
+    # if LANDFIRE is ever updated. Before the expansion the SoCal values were
+    # 0.4076 / 0.8088 (19,407 cells); the same cells should reproduce them.
+    ref = REFERENCE_BOXES.get(REGION)
+    if ref is not None:
+        (bx0, bx1), (by0, by1) = ref["xlim"], ref["ylim"]
+        inbox = (d.lon.between(bx0, bx1) & d.lat.between(by0, by1))
+        basis = d.loc[inbox, "fuel_index"]
+        print(f"fuel terciles from the {int(inbox.sum()):,} cells inside the "
+              f"reference box (lon {bx0:g}..{bx1:g}, lat {by0:g}..{by1:g})")
+    else:
+        basis = d["fuel_index"]
+    q1, q2 = basis.quantile(list(FUEL_QUANTILES))
     d["fuel_class"] = np.where(d.fuel_index >= q2, "high",
                         np.where(d.fuel_index >= q1, "medium", "low"))
     d["fuel_cut_low"], d["fuel_cut_high"] = float(q1), float(q2)
@@ -165,18 +185,18 @@ def figure(d, cuts):
     cfg = REGIONS[REGION]
     (x0, x1), (y0, y1) = cfg["xlim"], cfg["ylim"]
     step = grid_step(d.lon.to_numpy(), d.lat.to_numpy())
-    lon0, lat0 = float(d.lon.min()), float(d.lat.min())
-    grid = {"lon0": lon0, "lat0": lat0,
-            "nx": int(np.rint((d.lon.max() - lon0) / step)) + 1,
-            "ny": int(np.rint((d.lat.max() - lat0) / step)) + 1}
+    grid = make_grid(d.lon.to_numpy(), d.lat.to_numpy())
     r = {"lon": d.lon.to_numpy(), "lat": d.lat.to_numpy(), "grid": grid}
 
     states = gpd.read_file(STATES_PATH).to_crs(4326)
+    ref = REFERENCE_BOXES.get(REGION)
+    from_box = " (from dashed box)" if ref is not None else ""
     panels = [
-        ("(a) fire weather only\np98 FWI vs regional cutoffs",
+        ("(a) fire weather only\np98 FWI vs regional cutoffs" + from_box,
          [CLASS_ORDER.index(c) for c in d.risk_class],
          [CLASS_COLORS[c] for c in CLASS_ORDER], CLASS_ORDER),
-        (f"(b) fuel\nfuel_index, terciles {cuts[0]:.2f} / {cuts[1]:.2f}",
+        (f"(b) fuel\nfuel_index, terciles {cuts[0]:.2f} / {cuts[1]:.2f}"
+         + from_box,
          [FUEL_ORDER.index(c) for c in d.fuel_class],
          [FUEL_COLORS[c] for c in FUEL_ORDER], FUEL_ORDER),
         ("(c) combined\nfuel shifts the class by one step",
@@ -194,6 +214,12 @@ def figure(d, cuts):
                   cmap=ListedColormap(colors), vmin=0, vmax=len(colors)-1,
                   zorder=2)
         states.boundary.plot(ax=ax, color="0.35", linewidth=0.4, zorder=4)
+        if ref is not None:            # where both sets of cutoffs come from
+            (bx0, bx1), (by0, by1) = ref["xlim"], ref["ylim"]
+            ax.add_patch(Rectangle((bx0, by0), bx1 - bx0, by1 - by0,
+                                   fill=False, edgecolor="black",
+                                   linewidth=1.4, linestyle=(0, (6, 3)),
+                                   zorder=5))
         ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect("equal")
         ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(title, fontsize=10.5)

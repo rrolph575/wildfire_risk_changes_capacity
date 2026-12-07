@@ -29,16 +29,20 @@
 # Submit with:  sbatch submit_landfire_fuel_composition.sh
 
 . $HOME/.bashrc
+set -e   # any failing command (e.g. a Python error) fails the job
 
 cd /projects/alcaps/bfuchs/wildfire_risk_changes_capacity
 mkdir -p logs
 
-conda activate rev
+# Call the env's Python directly. `conda activate` stopped working in batch
+# jobs in Nov 2026 ("conda: command not found" after the cluster's conda
+# module changed), and the job then ran without numpy yet reported COMPLETED.
+PY=/home/rrolph/.conda-envs/rev/bin/python
 
 # Regions to tally. Override at submit time, e.g.
 #   sbatch --export=ALL,REGIONS="socal" submit_landfire_fuel_composition.sh
 for reg in ${REGIONS:-tva}; do
     echo "===================== REGION = $reg ====================="
-    REGION=$reg python landfire_fuel_composition.py
+    REGION=$reg $PY landfire_fuel_composition.py
     echo
 done
