@@ -14,12 +14,17 @@ Template.pptx
 # permanent git history.
 outputs_fwi_pre20260805/
 
-# Penalised 90 m cost rasters: ~29 MB each, three of them, and they are the
-# ROUTING INPUT rather than a result. Fully reproducible in ~1 min via
+# Penalised 90 m cost rasters: one per region per risk source (TVA ~29 MB each;
+# SoCal larger since its box was expanded on 2026-11-04). They are the ROUTING
+# INPUT rather than a result, and are fully reproducible via
 #   sbatch submit_transmission_cost_risk_penalty.sh
 # Binary and non-delta-compressing, so every regeneration would add a full
 # copy to git history forever. The per-cell summary .gpkg IS committed.
-outputs/**/tva_cost_risk_penalty_90m.tif
+outputs/**/*_cost_risk_penalty_90m.tif
+
+# Local copy of the unpenalised CONUS routing cost surface (1.5 GB). Its
+# source and sha256 are in data/routing/README.md, which IS committed.
+data/routing/*.tif
 
 # Declined prototype: a change-based (delta) fire-weather axis, built and scored
 # against MTBS on 2026-08-28 and NOT adopted -- its better lift scores could not
@@ -27,3 +32,9 @@ outputs/**/tva_cost_risk_penalty_90m.tif
 # (delta_fwi_risk.py, score_risk_variants.py) and regenerate this in ~20 s, so
 # the 19 MB of output is not worth carrying in history.
 outputs/risk_future_delta/
+
+# Output GeoPackages (12-477 MB, binary, regenerable). Untracked 2026-12-07:
+# several outgrew GitHub's 50 MB warning after the SoCal box expansion, and
+# socal_route_risk_cost.gpkg (477 MB) exceeds its 100 MB limit. They stay on
+# disk for GIS use. Input GeoPackages under data/ are still tracked.
+outputs/**/*.gpkg
