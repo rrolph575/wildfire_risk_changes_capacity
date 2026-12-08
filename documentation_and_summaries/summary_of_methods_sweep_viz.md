@@ -1,0 +1,156 @@
+# Summary of methods: visualising the Sienna/Invest wildfire-penalty sweep
+
+A plain-language walkthrough of four scripts that show what jpotts's
+Sienna/Invest sweep did as the wildfire penalty multiplier rose from ×1.5 to
+×10: which lines it built, where they run, and how much of them lies in
+risky land.
+
+| Script | What it makes |
+|---|---|
+| `sweep_results.py` | Shared loader (and the one-off route cache) |
+| `plot_sweep_reroute_maps.py` | Maps of added / dropped / kept lines per multiplier |
+| `plot_corridor_survival_heatmap.py` | Built MW per line, run by run |
+| `plot_sweep_exposure_curve.py` | km in each risk class vs multiplier, plus a count of lines crossing high risk |
+
+Related: `summary_of_methods_transmission_cost_penalty.md` (how the candidate
+penalty was built) and `summary_of_methods_existing_line_multipliers.md` (the
+upgrade multipliers written for the rerun).
+
+## Goal
+
+Make the sweep's response to the penalty visible, region by region, in a form
+that can be rerun in one command when jpotts reruns the sweep with upgrades
+penalised too.
+
+## Key quantity: km of built line in each risk class
+
+For every line a run builds, we measure the fraction of its **length** in each
+future_with_fuel risk class (none / low / medium / high, plus "outside" where
+the line leaves the risk grid), and multiply by its length:
+
+> km in class c = line length (km) × fraction of the line's length in class c
+
+**Why km and not MW-km** (decided 2026-12-08): for wildfire risk what matters
+is whether a line runs through risky land, not how much power it carries. MW-km
+is still written to the CSV, so earlier GW·km figures can be compared.
+
+## Which lines, and how they are drawn
+
+From each run's `summary/transmission_capacity.csv`, lines with
+`build_capacity_mw > 0`:
+
+- **New lines** (status `candidate`, all ≥ 230 kV): drawn and measured along
+  their **least-cost route**, the same route the penalty was priced on
+  (`outputs/cost_penalty_future_with_fuel/<region>_route_risk_cost.gpkg`),
+  matched on the line's two buses. Every new line built in any run has a route
+  (TVA 6 of 6, SoCal 22 of 22).
+- **Upgrades** (status `existing`, all < 230 kV): a **straight line** between
+  their two buses, since no routed path exists for existing lines. Fractions
+  come from `<region>_existing_line_class_shares.csv`. Upgrade km is km of
+  *existing* line the model chose to upgrade, not new line in the ground, so
+  it is always shown separately from new lines.
+- **Transformers** also get capacity in every run (244 per run in TVA). They
+  are not lines and are left out. Existing lines ≥ 230 kV never get capacity in
+  any of the 31 runs, which confirms the model's rule.
+
+Both kinds use the same sampling rule: a point every ~90 m along the line,
+each taking the class of the nearest risk-grid cell. Fractions are by length
+for both. Note that the penalty itself was **cost-weighted** along each
+candidate's route, so a route's length fraction in high risk can differ from
+how strongly the penalty charged it.
+
+**Runs.** Baseline = no penalty (TVA `nowildfire_*`; SoCal any
+`*_nowildfire_dispatch`, all ten being identical), plotted at multiplier 1.
+Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
+
+## Steps
+
+1. **Route cache (once per sweep).** The SoCal route file is 477 MB with no
+   index on bus names; one filtered query took 83 s. So
+   `python sweep_results.py --extract-routes` scans each file once and saves
+   only the routes of built new lines, with their class fractions, to
+   `outputs/sweep_viz/<region>_built_routes.csv`. Run it on a debug node
+   (TVA's 17 MB file takes 5 s and is fine on the login node). Rerun it if the
+   sweep changes or the risk grid changes. The plotting scripts stop with a
+   message if a built line is missing from the cache.
+2. **Loader.** `sweep_results.load(region)` returns one row per (run, built
+   line) with MW, length, class fractions and km per class. Running
+   `python sweep_results.py` prints a per-run table.
+3. **Figures.** Each plotting script reads the loader. All take seconds on the
+   login node.
+
+## Outputs (`outputs/sweep_viz/`)
+
+- `<region>_reroute_map_x<m>.png`: one map per multiplier (1.5 → `1point5`).
+  Colour is the change against the baseline, not the kind of line: blue =
+  built only in that penalty run, black = built only in the baseline, grey =
+  built in both. Line style is the kind: new lines (≥ 230 kV) solid, upgrades
+  (< 230 kV) dashed. So a blue dashed line is an existing line upgraded at that
+  multiplier but not in the baseline, and nothing new is built there.
+  Width ∝ √MW; zero-length upgrades as dots; risk classes underneath; SoCal
+  also shows the dashed box its cutoffs come from.
+- `<region>_reroute_maps_grid.png`: all ten multipliers, 2 × 5.
+- `<region>_reroute_maps_summary.png`: ×2, ×5 and ×10 side by side.
+- `<region>_corridor_survival.png` / `.csv`: lines whose built MW changes by
+  more than 1 MW across the sweep. Rows are new lines, then upgrades, each sorted
+  by high-risk fraction. Cell colour is MW as a % of that line's own maximum
+  (new lines carry hundreds of MW, many upgrades tens). The CSV has the raw MW.
+- `sweep_exposure_curve.png` / `sweep_exposure_by_class.csv`: per region,
+  km by class for new lines, km by class for upgrades, and the number of
+  built lines crossing any high-risk land.
+- `<region>_built_routes.csv`: the route cache (step 1).
+
+## What came out (first sweep, upgrades unpenalised)
+
+**TVA.** As the penalty rises, new-line km in high risk falls from 91 to 53,
+but upgrade km in high risk rises from 158 to 293. In total, high-risk km
+**rises** from 249 to 345 (+39%). The number of upgrades crossing high-risk
+land goes from 15 to 23. Nothing changes after ×7. Two details:
+
+- ×6 is not monotone: it briefly builds a fifth new line again.
+- The largest new line, Union–West Point (509 MW, 11% of its length in
+  high risk), is dropped by ×5. From ×7 the model instead builds Cogen
+  Caledonia–West Point (111 MW), which has **more** of its length in high risk
+  (25%). Under a cost-weighted penalty, a shorter route through cheap, high-risk
+  ground can cost less than a longer one through mostly low-risk ground.
+
+**SoCal.** Upgrades barely respond (34 upgrades cross high-risk land in every
+run; about 17–18 km of upgrades in high risk throughout). New lines move
+instead, and their km in high risk **rises** with the penalty, from 166 to
+288 km (+74%), while their MW-km in high risk **falls** from 129 to
+96 GW·km (−25%).
+
+The two measures disagree because of the long (~400 km, ~20% high-risk)
+import corridor into MWC345. At baseline the model builds one large
+McCullough–MWC345 line (up to 1,185 MW). As the penalty rises it cuts that
+line's MW and adds Eldorado–MWC345 (×5) and Innovation–MWC345 (×7) over the
+same approach to the same bus. Less power crosses high-risk land, but on
+more parallel lines, so km goes up. Read the km curve as "line presence in
+risky land", which is the question it was chosen for; it does not say that
+the penalty pushed more power through high risk.
+
+Other SoCal changes: Buck–Colorado River (500 kV) gives way to Buck–Dracker
+(230 kV) by ×9, and Eagle Mountain–Oberon appears from ×5. Both are 0% high.
+
+**Small builds count fully in km.** A line counts by its whole length
+however little MW it carries. Example: the jump in SoCal upgrade "none" km at
+×1.5 (37 → 110 km) is a single 78 km 161 kV upgrade (Pilot Knob–EC161)
+carrying **2.4 MW**, which replaces a 2.4 MW new line (N. Gila–Pilot Knob).
+Such near-zero builds look like solver noise; they are left in, not filtered.
+
+## How it was run
+
+`rev` env, by full path (see the batch notes in the README):
+
+```bash
+PY=/home/rrolph/.conda-envs/rev/bin/python
+REGIONS=socal $PY -u sweep_results.py --extract-routes   # debug node, once
+REGIONS=tva   $PY -u sweep_results.py --extract-routes   # login node is fine
+$PY sweep_results.py                                     # per-run table
+$PY plot_sweep_reroute_maps.py
+$PY plot_corridor_survival_heatmap.py
+$PY plot_sweep_exposure_curve.py
+```
+
+For jpotts's rerun with upgrade penalties, prefix each command with
+`SWEEP=<new sweep folder>` and rerun the route cache first.
