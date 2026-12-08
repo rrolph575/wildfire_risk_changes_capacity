@@ -4,9 +4,9 @@ multiplier, which built lines were ADDED, DROPPED or KEPT relative to the
 no-penalty baseline, drawn over the future_with_fuel risk classes.
 
 ENCODING:
-  * colour = change vs baseline, NOT the kind of line: blue = built only in
-             the penalty run, black = built only in the baseline, grey =
-             built in both. A blue dashed line is an existing < 230 kV line
+  * colour = change vs baseline, NOT the kind of line: green = built only in
+             the penalty run, black = built only in the baseline, blue =
+             built in both. A green dashed line is an existing < 230 kV line
              upgraded at x<m> but not in the baseline; nothing new is built.
   * style  = kind: new candidate line solid (its least-cost route), upgrade
              of an existing < 230 kV line dashed (straight line between buses)
@@ -47,7 +47,8 @@ from sweep_results import REGIONS, VIZ_DIR, load
 
 SUMMARY_MULTS = (2, 5, 10)
 REGION_LABEL = {"tva": "TVA", "socal": "SoCal"}
-STATUS_COLOR = {"added": "#257de0", "dropped": "#191919", "kept": "#9a9a9a"}
+# kept blue, added green, dropped black (shared with plot_sweep_generation.py)
+STATUS_COLOR = {"added": "#008a17", "dropped": "#191919", "kept": "#257de0"}
 STATUS_Z = {"kept": 5, "dropped": 6, "added": 7}
 LEGEND_TITLE = ("colour = change vs no-penalty baseline   ·   line style = "
                 "kind of line   ·   width = MW built")
@@ -167,7 +168,7 @@ class Region:
               Line2D([], [], color=TEXT2, lw=1.8, ls=(0, (3, 1.5)),
                      label="upgrade < 230 kV (straight)"),
               Line2D([], [], color=TEXT2, marker="o", ls="", ms=5,
-                     label="upgrade, zero length")]
+                     label="dot = upgrade whose two buses share one map point")]
         for mw in self._width_keys():
             h.append(Line2D([], [], color=TEXT2, lw=width(mw, self.mw_max),
                             label=f"{mw:,.0f} MW"))
