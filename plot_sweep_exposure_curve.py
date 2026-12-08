@@ -1,20 +1,27 @@
 """
-Exposure curve for jpotts's Sienna wildfire-penalty sweep: km of built line
-in each wildfire-risk class against the penalty multiplier, and the number of
-built lines that cross any high-risk land.
+Exposure curve for jpotts's Sienna wildfire-penalty sweep: km and GW-km of
+built line in each wildfire-risk class against the penalty multiplier, and the
+number of built lines that cross any high-risk land.
 
-MEASURE: km, not MW-km (user decision 2026-12-08: for wildfire risk what
-matters is whether a line runs through risky land, not how much it carries).
+MEASURES (both shown, side by side; user decision 2026-12-08):
+  * km   -- how much physical line runs through each risk class: exposure of
+            the wires themselves, regardless of what they carry.
+  * GW-km -- built capacity x km in each class: how much of the new transfer
+            capability depends on land in that class (what is at stake if those
+            lines are de-energised or lost to fire).
+They can disagree: in SoCal the penalty split one large import line into
+several smaller parallel ones in the same corridor, so high km rises while
+high GW-km falls.
 km_c = sum over built lines of length_km * share_c, length-weighted shares
 from sweep_results.load(): new lines along their least-cost route, upgrades
 along the straight line between their buses. Upgrade km is km of EXISTING
 line chosen for upgrade, not new line in the ground; the two kinds are kept
-in separate panels. MW-km is in the CSV only, for comparison with earlier
-GW-km figures. The baseline (no penalty) is plotted at multiplier 1.
+in separate panels. MW-km_c = build_mw * km_c (plotted / 1000 as GW-km; the
+CSV keeps MW-km). The baseline (no penalty) is plotted at multiplier 1.
 
-LAYOUT: one row per region; columns = new lines km by class | upgrades km by
-class | lines crossing high-risk land (count, new and upgrade). Each panel
-has its own y-axis (km of new lines and of upgrades differ in scale).
+LAYOUT: one row per region; columns = new lines km | new lines GW-km |
+upgrades km | upgrades GW-km (each by risk class) | lines crossing high-risk
+land (count, new and upgrade). Each panel has its own y-axis.
 
 OUTPUTS (outputs/sweep_viz/):
   * sweep_exposure_curve.png
@@ -100,28 +107,35 @@ def main():
     allt[cols].round(3).to_csv(csv, index=False)
     print(f"saved {os.path.basename(csv)} ({len(allt)} rows)")
 
-    fig, axes = plt.subplots(len(tabs), 3, figsize=(14, 3.9 * len(tabs)),
+    fig, axes = plt.subplots(len(tabs), 5, figsize=(23, 3.9 * len(tabs)),
                              squeeze=False)
+    panels = [(kind, m) for kind in ("new", "upgrade")
+              for m in ("km", "gwkm")]
     for row, t in zip(axes, tabs):
         region = t.region.iloc[0]
         xmax = t.mult.max()
-        for ax, kind in zip(row[:2], ("new", "upgrade")):
+        for ax, (kind, measure) in zip(row[:4], panels):
             d = t[t.kind == kind]
             labels = []
             for k in CLASSES:
-                y = d[f"km_{k}"]
-                if k == "outside" and y.max() < 0.5:
+                y = (d[f"km_{k}"] if measure == "km"
+                     else d[f"mwkm_{k}"] / 1000)
+                if k == "outside" and y.max() < (0.5 if measure == "km"
+                                                 else 0.05):
                     continue
                 ax.plot(d.mult, y, color=LINE_COLOR[k], lw=2,
                         marker="o", ms=4, ls=":" if k == "outside" else "-")
                 labels.append((y.iloc[-1], k))
             style(ax)
             end_labels(ax, xmax, labels)
+            unit = "km" if measure == "km" else "GW-km"
             ax.set_title(f"{REGION_LABEL[region]}: {KIND_LABEL[kind]}, "
-                         "km in each risk class", fontsize=10, color=TEXT,
-                         loc="left")
-            ax.set_ylabel("km of built line", fontsize=8.5, color=TEXT)
-        ax = row[2]
+                         f"{unit} in each risk class", fontsize=10,
+                         color=TEXT, loc="left")
+            ax.set_ylabel("km of built line" if measure == "km"
+                          else "GW-km (built capacity × km)",
+                          fontsize=8.5, color=TEXT)
+        ax = row[4]
         labels = []
         for kind in ("new", "upgrade"):
             d = t[t.kind == kind]
@@ -141,9 +155,17 @@ def main():
             ax.set_xticklabels(["base"] + ["" if m == 1.5 else f"×{m:g}"
                                           for m in ticks[1:]])
             ax.set_xlim(0.7, xmax + 1.6)   # room for end labels
-            ax.set_xlabel("wildfire penalty multiplier (base = no penalty; unlabelled tick = ×1.5)",
+            ax.set_xlabel("wildfire penalty multiplier",
                           fontsize=8.5, color=TEXT)
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.045, 1, 1))
+    fig.text(0.01, 0.005,
+             "km: how much physical line runs through each risk class "
+             "(exposure of the wires, whatever they carry).\n"
+             "GW-km: built capacity × km in each class (how much transfer "
+             "capability depends on that land if lines are shut off or "
+             "lost to fire).   x-axis: base = no penalty; the unlabelled "
+             "tick is ×1.5.",
+             fontsize=9, color=TEXT2, va="bottom")
     out = os.path.join(VIZ_DIR, "sweep_exposure_curve.png")
     fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(fig)

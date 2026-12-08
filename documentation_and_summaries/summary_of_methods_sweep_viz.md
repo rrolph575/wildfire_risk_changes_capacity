@@ -22,17 +22,25 @@ Make the sweep's response to the penalty visible, region by region, in a form
 that can be rerun in one command when jpotts reruns the sweep with upgrades
 penalised too.
 
-## Key quantity: km of built line in each risk class
+## Key quantities: km and GW-km of built line in each risk class
 
 For every line a run builds, we measure the fraction of its **length** in each
 future_with_fuel risk class (none / low / medium / high, plus "outside" where
 the line leaves the risk grid), and multiply by its length:
 
 > km in class c = line length (km) × fraction of the line's length in class c
+>
+> MW-km in class c = built MW × km in class c (plotted as GW-km = MW-km / 1000)
 
-**Why km and not MW-km** (decided 2026-12-08): for wildfire risk what matters
-is whether a line runs through risky land, not how much power it carries. MW-km
-is still written to the CSV, so earlier GW·km figures can be compared.
+The two answer different questions, so the exposure curve shows both side by
+side (decided 2026-12-08):
+
+- **km**: how much physical line runs through each risk class, which is how
+  exposed the wires themselves are, whatever they carry.
+- **GW-km**: how much of the new transfer capability depends on land in each
+  class, which is what is at stake if those lines are shut off or lost to fire.
+
+They can move in opposite directions (see SoCal below).
 
 ## Which lines, and how they are drawn
 
@@ -96,16 +104,17 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
   by high-risk fraction. Cell colour is MW as a % of that line's own maximum
   (new lines carry hundreds of MW, many upgrades tens). The CSV has the raw MW.
 - `sweep_exposure_curve.png` / `sweep_exposure_by_class.csv`: per region,
-  km by class for new lines, km by class for upgrades, and the number of
-  built lines crossing any high-risk land.
+  km and GW-km by class for new lines, the same for upgrades, and the
+  number of built lines crossing any high-risk land. The CSV keeps MW-km.
 - `<region>_built_routes.csv`: the route cache (step 1).
 
 ## What came out (first sweep, upgrades unpenalised)
 
 **TVA.** As the penalty rises, new-line km in high risk falls from 91 to 53,
 but upgrade km in high risk rises from 158 to 293. In total, high-risk km
-**rises** from 249 to 345 (+39%). The number of upgrades crossing high-risk
-land goes from 15 to 23. Nothing changes after ×7. Two details:
+**rises** from 249 to 345 (+39%). In GW-km the direction is the same but
+smaller: new lines 34.9 → 26.3, upgrades 7.3 → 24.4, total 42.2 → 50.7
+(+20%). The number of upgrades crossing high-risk land goes from 15 to 23. Nothing changes after ×7. Two details:
 
 - ×6 is not monotone: it briefly builds a fifth new line again.
 - The largest new line, Union–West Point (509 MW, 11% of its length in
