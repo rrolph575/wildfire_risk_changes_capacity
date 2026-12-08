@@ -91,10 +91,10 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
 ## Outputs (`outputs/sweep_viz/`)
 
 - `<region>_reroute_map_x<m>.png`: one map per multiplier (1.5 → `1point5`).
-  Colour is the change against the baseline, not the kind of line: blue =
-  built only in that penalty run, black = built only in the baseline, grey =
+  Colour is the change against the baseline, not the kind of line: green =
+  built only in that penalty run, black = built only in the baseline, blue =
   built in both. Line style is the kind: new lines (≥ 230 kV) solid, upgrades
-  (< 230 kV) dashed. So a blue dashed line is an existing line upgraded at that
+  (< 230 kV) dashed. So a green dashed line is an existing line upgraded at that
   multiplier but not in the baseline, and nothing new is built there.
   Width ∝ √MW; zero-length upgrades as dots; risk classes underneath; SoCal
   also shows the dashed box its cutoffs come from.
@@ -112,8 +112,18 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
   one line per technology that changes, labelled with its baseline build;
   technologies that never change are listed under the plot.
 - `<region>_generation_change_map_x10.png`: net change by plant at ×10 over
-  the risk classes (filled = more built, hollow = less, area ∝ MW), with the
-  lines built at ×10 or baseline in grey.
+  the risk classes (filled = more built, hollow = less, area ∝ MW). Lines are
+  context, coloured as on the reroute maps: blue = built in both runs;
+  green = added at ×10; black = dropped at ×10 (built only in the
+  baseline). Line style is the kind, also as on the reroute maps: new lines
+  solid, upgrades dashed. Blue and green are reserved for line status, so no technology
+  uses them (Wind is violet, Nuclear red, Storage magenta). Added
+  and dropped lines are the model's response to the wildfire cost penalty on
+  new lines (the only thing that differs between the runs); upgrades were not
+  penalised in this sweep, so upgrades that appear are an indirect response.
+  Upgrades whose two buses share a point are dots in the same colours (hollow =
+  dropped). Where an added line shares a corridor with a line built in both
+  runs (SoCal's MWC345 imports), the added one is drawn on top.
 - `sweep_generation_by_tech.csv` (MW built and change, per technology and
   run) and `sweep_generation_by_plant.csv` (plants that ever change > 1 MW).
 
@@ -156,6 +166,26 @@ however little MW it carries. Example: the jump in SoCal upgrade "none" km at
 carrying **2.4 MW**, which replaces a 2.4 MW new line (N. Gila–Pilot Knob).
 Such near-zero builds look like solver noise; they are left in, not filtered.
 
+**Limitation: zero-length upgrades.** Upgrades are drawn straight between
+their buses' coordinates (jpotts's `node_coordinates.csv`), and many buses
+share one point (in TVA, 1,321 of 2,042 buses share a coordinate with another
+bus, up to 22 at one point). So 23% of TVA's and 57% of SoCal's expandable
+lines have zero length; on the maps they are dots. Two consequences:
+
+- They add **0 km** to the exposure curves.
+- Their upgrade multiplier (`existing_line_upgrade_multipliers.py`) comes
+  from the risk class at that **one point**, not along a route: e.g.
+  Okolona–Egypt sits in medium (×7 at high = 10), DeKalb–Kemper CT just
+  outside the TVA risk grid (×1.0).
+
+In SoCal these are almost all wind/solar collector ties at one plant, where
+zero length is about right. In TVA, 16 upgraded lines join buses that are
+clearly different places (DeKalb–Kemper CT 305 MW, Okolona–Egypt 206 MW,
+S. Calvert–Westlake 141 MW, ...), about 1,240 MW or 14% of the upgrade MW
+built in any run. Their exposure is therefore undercounted and their penalty
+rests on a single point. Left as a documented limitation (decided
+2026-12-08); no better coordinates or line lengths were sought.
+
 ## Generation capacity
 
 Read from each run's `summary/generation_capacity.csv` (one row per unit;
@@ -184,7 +214,10 @@ left to shift.
 80 MW moving from Gas GT to Gas CT. From ×8, and mostly at ×10, the model builds about 290 MW
 less wind at WTGCP in central Utah (north of where the long MWC345 import
 line ends) and about 300 MW more Gas CT in the Los Angeles basin (Valley
-+242 MW, Alamitos +62 MW). Storage does not change. Whether that wind was
++242 MW, Alamitos +62 MW). Storage does not change. The two collector
+upgrades at that wind site (GECOLLEC–MILPP1, 145 MW, and CPCOLLEC–MILPP2,
+56 MW; both buses at the same point as the wind units) are dropped at ×10
+along with the wind. Whether that wind was
 reaching load over the penalised import corridor is plausible from the map
 but has not been checked against line flows.
 

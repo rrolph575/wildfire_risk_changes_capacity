@@ -23,8 +23,15 @@ OUTPUTS (outputs/sweep_viz/):
         one line per technology that changes, against the multiplier;
         technologies that never change are listed under the plot.
   * <region>_generation_change_map_x10.png -- net change by plant at x10 over
-        the risk classes, with the lines built at x10 or baseline in grey for
-        context. Circle area ~ |MW|; filled = more built, hollow = less
+        the risk classes. Lines for context, coloured as on the reroute maps
+        (blue and green are used by no technology): blue = built in both
+        runs; green = added at x10 (the model's
+        response to the wildfire cost penalty on new lines; the sweep did not
+        penalise upgrades); black = built only in the baseline, i.e.
+        dropped at x10. Line style = kind, as on the reroute maps: new line
+        >= 230 kV solid (its route), upgrade < 230 kV dashed (straight).
+        Width ~ sqrt(MW). Upgrades whose two buses share
+        a point are dots in the same colours (hollow = dropped). Circle area ~ |MW|; filled = more built, hollow = less
         built; every drawn plant is labelled with its net change.
   * sweep_generation_by_tech.csv -- region, run, mult, tech, build_mw,
         delta_mw (vs baseline). Includes storage (power MW).
@@ -49,7 +56,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from existing_line_upgrade_multipliers import CLASS_ORDER
-from plot_sweep_reroute_maps import Region, lighten, width
+from plot_sweep_reroute_maps import STATUS_COLOR, Region, lighten, width
 from plot_sweep_exposure_curve import end_labels, style
 from regional_absolute_risk_maps import CLASS_COLORS, STATES_PATH
 from sweep_results import REGIONS, VIZ_DIR, runs
@@ -62,10 +69,14 @@ TEXT = "#191919"
 TEXT2 = "#666666"
 
 # fixed colour per technology (reference categorical palette, fixed order)
-TECH_COLOR = {"Storage": "#257de0", "Gas CT": "#f47230", "Wind": "#00b894",
-              "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Hydro": "#008a17",
-              "Nuclear": "#6a4ce2", "Gas CC": "#ec4647"}
+# Blue and green are reserved for line status (built in both runs / added),
+# shared with plot_sweep_reroute_maps.py, so no technology uses them. Red and
+# magenta are close, but Nuclear/Storage are TVA-only and Gas GT SoCal-only,
+# so they never share a figure. Hydro and Gas CC never change (grey if so).
+TECH_COLOR = {"Storage": "#ee7fac", "Gas CT": "#f47230", "Wind": "#6a4ce2",
+              "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Nuclear": "#ec4647"}
 OTHER_COLOR = "#7a7a7a"
+UPGRADE_DASH = (0, (3, 1.5))   # as on the reroute maps
 
 
 def tech_label(tt, fuel, pm):
@@ -230,12 +241,21 @@ def change_map(R, p, region):
         R.ratio = ((x1 - x0) * np.cos(np.deg2rad((y0 + y1) / 2)) / (y1 - y0))
 
     fig, ax = plt.subplots(figsize=(max(7, 6.6 * R.ratio), 6.6))
-    R.draw(ax, run)                         # background + line changes
-    for art in ax.lines:                    # lines as grey context only
-        art.set_color("#8a8a8a")
-        art.set_alpha(0.7)
-        if art.get_marker() not in ("None", None, ""):
-            art.set_markerfacecolor("#8a8a8a")
+    R.draw(ax, run)                         # background (lines redrawn below)
+    for art in list(ax.lines):
+        art.remove()
+    for n, (st, mw) in R.changes(run).items():
+        x, y = R.geoms[n]
+        c = STATUS_COLOR[st]
+        ls = "-" if R.kind[n] == "new" else UPGRADE_DASH
+        z = {"kept": 5, "dropped": 6, "added": 7}[st]
+        if len(x) == 2 and x[0] == x[1] and y[0] == y[1]:
+            ax.plot(x[:1], y[:1], "o", ms=max(3, 2 * width(mw, R.mw_max)),
+                    mfc="white" if st == "dropped" else c, mec=c, mew=1,
+                    zorder=z)
+            continue
+        ax.plot(x, y, color=c, lw=width(mw, R.mw_max), ls=ls,
+                solid_capstyle="round", dash_capstyle="butt", zorder=z)
     ax.set_title("")
     smax = max(d.delta_mw.abs().max(), 1.0)
     area = lambda mw: 30 + 900 * abs(mw) / smax
@@ -272,11 +292,24 @@ def change_map(R, p, region):
                  label="more built"),
           Line2D([], [], marker="o", ls="", ms=8, mfc="none", mec=TEXT2,
                  mew=2, label="less built")]
-    h.append(Line2D([], [], color="#8a8a8a", lw=2,
-                    label=f"lines built at ×{MAP_MULT:g} or baseline"))
+    h.append(Line2D([], [], color=STATUS_COLOR["kept"], lw=2,
+                    label="built in both runs"))
+    h.append(Line2D([], [], color=STATUS_COLOR["added"], lw=2,
+                    label=f"added at ×{MAP_MULT:g} (response to the "
+                          "wildfire cost penalty on new lines)"))
+    h.append(Line2D([], [], color=STATUS_COLOR["dropped"], lw=2,
+                    label=f"dropped at ×{MAP_MULT:g} (baseline only)"))
+    h.append(Line2D([], [], color=TEXT2, lw=1.8,
+                    label="new line ≥ 230 kV (route)"))
+    h.append(Line2D([], [], color=TEXT2, lw=1.8, ls=UPGRADE_DASH,
+                    dash_capstyle="butt", label="upgrade < 230 kV (straight)"))
+    h.append(Line2D([], [], marker="o", ls="", ms=5, mfc="white",
+                    mec=STATUS_COLOR["dropped"],
+                    label="dot = upgrade whose two buses share one map "
+                          "point; hollow = dropped"))
     h += [Patch(fc=lighten(CLASS_COLORS[k]), ec="0.6", lw=0.4,
                 label=f"{k} risk") for k in CLASS_ORDER]
-    fig.legend(handles=h, loc="lower center", ncol=6, fontsize=7.5,
+    fig.legend(handles=h, loc="lower center", ncol=4, fontsize=7.5,
                frameon=False, bbox_to_anchor=(0.5, -0.05), labelcolor=TEXT,
                title=(f"colour = technology · filled = more, hollow = less "
                       f"· area ~ MW · units within {NET_KM:g} km netted into "
