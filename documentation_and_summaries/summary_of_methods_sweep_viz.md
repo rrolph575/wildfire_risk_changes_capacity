@@ -1,16 +1,17 @@
 # Summary of methods: visualising the Sienna/Invest wildfire-penalty sweep
 
-A plain-language walkthrough of four scripts that show what jpotts's
+A plain-language walkthrough of five scripts that show what jpotts's
 Sienna/Invest sweep did as the wildfire penalty multiplier rose from ×1.5 to
-×10: which lines it built, where they run, and how much of them lies in
-risky land.
+×10: which lines it built, where they run, how much of them lies in risky
+land, and how the generation it built changed.
 
 | Script | What it makes |
 |---|---|
 | `sweep_results.py` | Shared loader (and the one-off route cache) |
 | `plot_sweep_reroute_maps.py` | Maps of added / dropped / kept lines per multiplier |
 | `plot_corridor_survival_heatmap.py` | Built MW per line, run by run |
-| `plot_sweep_exposure_curve.py` | km in each risk class vs multiplier, plus a count of lines crossing high risk |
+| `plot_sweep_exposure_curve.py` | km and GW-km in each risk class vs multiplier, plus a count of lines crossing high risk |
+| `plot_sweep_generation.py` | Change in built generation by technology vs multiplier, and a map of where it moved at ×10 |
 
 Related: `summary_of_methods_transmission_cost_penalty.md` (how the candidate
 penalty was built) and `summary_of_methods_existing_line_multipliers.md` (the
@@ -107,6 +108,14 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
   km and GW-km by class for new lines, the same for upgrades, and the
   number of built lines crossing any high-risk land. The CSV keeps MW-km.
 - `<region>_built_routes.csv`: the route cache (step 1).
+- `<region>_generation_change.png`: change in built MW against the baseline,
+  one line per technology that changes, labelled with its baseline build;
+  technologies that never change are listed under the plot.
+- `<region>_generation_change_map_x10.png`: net change by plant at ×10 over
+  the risk classes (filled = more built, hollow = less, area ∝ MW), with the
+  lines built at ×10 or baseline in grey.
+- `sweep_generation_by_tech.csv` (MW built and change, per technology and
+  run) and `sweep_generation_by_plant.csv` (plants that ever change > 1 MW).
 
 ## What came out (first sweep, upgrades unpenalised)
 
@@ -147,6 +156,38 @@ however little MW it carries. Example: the jump in SoCal upgrade "none" km at
 carrying **2.4 MW**, which replaces a 2.4 MW new line (N. Gila–Pilot Knob).
 Such near-zero builds look like solver noise; they are left in, not filtered.
 
+## Generation capacity
+
+Read from each run's `summary/generation_capacity.csv` (one row per unit;
+candidate rows hold `build_capacity_mw`) and `summary/storage_capacity.csv`
+(`build_power_mw`), with bus locations from `node_coordinates.csv`.
+Technology = type / fuel / prime mover (Wind, Solar PV, Gas CT, ...); each
+keeps one colour in every figure.
+
+**Netting by plant.** Many unit-level changes are ties between identical
+sibling units: at ×10 TVA's Magnolia T2 gains 147 MW while T3 loses 147 MW,
+and Cumberland, Marshall T6/T8 and SoCal's Mountainview and ALTA II/III do
+the same. These are not real responses. Candidate units of one technology
+whose buses lie within 2 km of each other are therefore summed into one
+plant before anything is drawn, and plant changes under 5 MW are left off
+the map.
+
+**TVA: generation barely responds.** The baseline builds about 25,100 MW of
+new generation; ×10 changes it by under 25 MW in total: solar −20 MW, nuclear
++4 MW, storage −2 MW. Between plants, about 25 MW of nuclear moves from Watts
+Bar and Browns Ferry to Sequoyah. The reason: 220 of the 255 candidate
+generators are already built to their maximum in the baseline (unserved
+energy is so costly that the model builds all it may), so there is no room
+left to shift.
+
+**SoCal: one swap, mostly at ×10.** Up to ×7 the only changes are about
+80 MW moving from Gas GT to Gas CT. From ×8, and mostly at ×10, the model builds about 290 MW
+less wind at WTGCP in central Utah (north of where the long MWC345 import
+line ends) and about 300 MW more Gas CT in the Los Angeles basin (Valley
++242 MW, Alamitos +62 MW). Storage does not change. Whether that wind was
+reaching load over the penalised import corridor is plausible from the map
+but has not been checked against line flows.
+
 ## How it was run
 
 `rev` env, by full path (see the batch notes in the README):
@@ -159,6 +200,7 @@ $PY sweep_results.py                                     # per-run table
 $PY plot_sweep_reroute_maps.py
 $PY plot_corridor_survival_heatmap.py
 $PY plot_sweep_exposure_curve.py
+$PY plot_sweep_generation.py                             # ~15 s
 ```
 
 For jpotts's rerun with upgrade penalties, prefix each command with

@@ -1,0 +1,331 @@
+"""
+Generation capacity across jpotts's Sienna wildfire-penalty sweep: how much
+new generation (and storage) each technology builds as the penalty
+multiplier rises, and where the builds move.
+
+DATA (per run, small files only): summary/generation_capacity.csv (one row per
+unit; candidate rows carry build_capacity_mw), summary/storage_capacity.csv
+(build_power_mw), node_coordinates.csv (lon/lat of every bus). Runs come from
+sweep_results.runs(): the no-penalty baseline is plotted at multiplier 1.
+
+TECHNOLOGY = technology_type / fuel / prime_mover, mapped to a short label
+(Wind, Solar PV, Gas CT, ...). Each technology keeps one colour in every
+figure and region.
+
+PLANT NETTING: many unit-level changes are solver ties between identical
+sibling units (e.g. TVA Magnolia T2 +147 MW / T3 -147 MW at x10). Candidate
+units of the same technology whose buses lie within NET_KM (2 km) of each
+other are grouped into one plant (single linkage) and their changes summed.
+Plant changes smaller than MIN_MW (5 MW) are not drawn.
+
+OUTPUTS (outputs/sweep_viz/):
+  * <region>_generation_change.png -- change in built MW vs the baseline,
+        one line per technology that changes, against the multiplier;
+        technologies that never change are listed under the plot.
+  * <region>_generation_change_map_x10.png -- net change by plant at x10 over
+        the risk classes, with the lines built at x10 or baseline in grey for
+        context. Circle area ~ |MW|; filled = more built, hollow = less
+        built; every drawn plant is labelled with its net change.
+  * sweep_generation_by_tech.csv -- region, run, mult, tech, build_mw,
+        delta_mw (vs baseline). Includes storage (power MW).
+  * sweep_generation_by_plant.csv -- region, run, mult, tech, plant, lon,
+        lat, build_mw, delta_mw, for plants whose build ever changes > 1 MW.
+
+Seconds, login node, `rev` env, after the route caches exist (the map reuses
+plot_sweep_reroute_maps.Region for the background and lines):
+    REGIONS="tva socal" python plot_sweep_generation.py
+"""
+
+import os
+import re
+
+import geopandas as gpd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+
+from existing_line_upgrade_multipliers import CLASS_ORDER
+from plot_sweep_reroute_maps import Region, lighten, width
+from plot_sweep_exposure_curve import end_labels, style
+from regional_absolute_risk_maps import CLASS_COLORS, STATES_PATH
+from sweep_results import REGIONS, VIZ_DIR, runs
+
+NET_KM = 2.0
+MIN_MW = 5.0
+MAP_MULT = 10.0
+REGION_LABEL = {"tva": "TVA", "socal": "SoCal"}
+TEXT = "#191919"
+TEXT2 = "#666666"
+
+# fixed colour per technology (reference categorical palette, fixed order)
+TECH_COLOR = {"Storage": "#257de0", "Gas CT": "#f47230", "Wind": "#00b894",
+              "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Hydro": "#008a17",
+              "Nuclear": "#6a4ce2", "Gas CC": "#ec4647"}
+OTHER_COLOR = "#7a7a7a"
+
+
+def tech_label(tt, fuel, pm):
+    if pm == "HY":
+        return "Hydro"
+    if pm.startswith("PV"):
+        return "Solar PV"
+    if pm == "WT":
+        return "Wind"
+    if fuel == "NATURAL_GAS":
+        return {"CC": "Gas CC", "CT": "Gas CT", "GT": "Gas GT",
+                "ST": "Gas steam"}.get(pm, f"Gas {pm}")
+    return fuel.replace("_", " ").title()
+
+
+def plant_name(node):
+    """'1MAGNOL T3_364763' -> 'MAGNOL'; 'MNTV-G3A_24921' -> 'MNTV-G3A'."""
+    name = node.rsplit("_", 1)[0] if node.rsplit("_", 1)[-1].isdigit() \
+        else node
+    toks = name.split()
+    if len(toks) > 1 and any(c.isdigit() for c in toks[-1]):
+        toks = toks[:-1]
+    name = " ".join(toks)
+    name = name[1:] if name[:1].isdigit() and len(name) > 1 else name
+    short = re.sub(r"[-_ ][A-Z]{0,3}\d+[A-Z]*$", "", name)    # MNTV-G3A
+    short = re.sub(r"\d+[A-Z]?$", "", short)                  # VALLEY7G
+    return short or name
+
+
+def haversine_km(lon1, lat1, lon2, lat2):
+    lon1, lat1, lon2, lat2 = map(np.radians, (lon1, lat1, lon2, lat2))
+    a = (np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2)
+         * np.sin((lon2 - lon1) / 2) ** 2)
+    return 6371.0 * 2 * np.arcsin(np.sqrt(a))
+
+
+def cluster(lon, lat, km):
+    """Single-linkage groups of points within km of each other."""
+    n = len(lon)
+    lab = np.arange(n)
+    d = haversine_km(lon[:, None], lat[:, None], lon[None, :], lat[None, :])
+    changed = True
+    while changed:                       # propagate min label over links
+        new = np.where(d <= km, lab[None, :], n).min(1)
+        changed = (new != lab).any()
+        lab = new
+    return lab
+
+
+def load_units(region):
+    """Long table of candidate generator units + storage, every run."""
+    frames, coords = [], None
+    for label, m, path in runs(region):
+        g = pd.read_csv(os.path.join(path, "summary",
+                                     "generation_capacity.csv"))
+        g = g[g.status == "candidate"]
+        g = g.assign(tech=[tech_label(*t) for t in zip(
+            g.technology_type, g.fuel, g.prime_mover)],
+            build_mw=g.build_capacity_mw)
+        s = pd.read_csv(os.path.join(path, "summary", "storage_capacity.csv"))
+        s = s[s.status == "candidate"].assign(tech="Storage",
+                                              build_mw=lambda x: x.build_power_mw)
+        u = pd.concat([g, s])[["name", "tech", "node", "build_mw"]]
+        frames.append(u.assign(run=label, mult=m))
+        if coords is None:
+            coords = pd.read_csv(os.path.join(path, "node_coordinates.csv")
+                                 ).set_index("node")
+    u = pd.concat(frames, ignore_index=True)
+    miss = set(u.node) - set(coords.index)
+    if miss:
+        raise SystemExit(f"[{region}] {len(miss)} generator buses lack "
+                         f"coordinates, e.g. {sorted(miss)[:3]}")
+    return u.join(coords, on="node")
+
+
+def plants(u):
+    """Net unit builds into plants (same tech, buses within NET_KM)."""
+    sites = u.drop_duplicates("name")[["name", "tech", "node", "lon", "lat"]]
+    out = []
+    for tech, s in sites.groupby("tech"):
+        lab = cluster(s.lon.to_numpy(), s.lat.to_numpy(), NET_KM)
+        out.append(s.assign(pid=[f"{tech}|{i}" for i in lab]))
+    sites = pd.concat(out).set_index("name")
+    u = u.join(sites[["pid"]], on="name")
+    p = u.groupby(["run", "mult", "tech", "pid"], as_index=False).agg(
+        build_mw=("build_mw", "sum"), lon=("lon", "mean"),
+        lat=("lat", "mean"))
+    base = p[p.run == "baseline"].set_index("pid").build_mw
+    p["delta_mw"] = p.build_mw - p.pid.map(base)
+    # name each plant after its unit with the largest swing across runs
+    sw = u.groupby(["pid", "node"]).build_mw.agg(lambda x: x.max() - x.min())
+    top = sw.reset_index().sort_values("build_mw").groupby("pid").node.last()
+    p["plant"] = p.pid.map(top).map(plant_name)
+    return p
+
+
+def by_tech(u, region):
+    t = u.groupby(["run", "mult", "tech"], as_index=False).build_mw.sum()
+    base = t[t.run == "baseline"].set_index("tech").build_mw
+    t["delta_mw"] = t.build_mw - t.tech.map(base)
+    return t.assign(region=region).sort_values(["mult", "tech"])
+
+
+def color(tech):
+    return TECH_COLOR.get(tech, OTHER_COLOR)
+
+
+def change_figure(t, region):
+    moving = t.groupby("tech").delta_mw.apply(lambda d: d.abs().max() > 1)
+    techs = list(moving[moving].index)
+    still = list(moving[~moving].index)
+    base = t[t.run == "baseline"].set_index("tech").build_mw
+    xmax = t.mult.max()
+    fig, ax = plt.subplots(figsize=(8, 4.4))
+    labels = []
+    ax.axhline(0, color="#9a9a9a", lw=0.8, zorder=1)
+    for tech in techs:
+        d = t[t.tech == tech]
+        ax.plot(d.mult, d.delta_mw, color=color(tech), lw=2, marker="o",
+                ms=4, zorder=3)
+        labels.append((d.delta_mw.iloc[-1],
+                       f"{tech} (base {base[tech]:,.0f} MW)"))
+    style(ax)
+    lo = min(0, t[t.tech.isin(techs)].delta_mw.min())
+    hi = max(0, t[t.tech.isin(techs)].delta_mw.max())
+    pad = 0.12 * max(hi - lo, 10)
+    ax.set_ylim(lo - pad, hi + pad)
+    end_labels(ax, xmax, labels)
+    ticks = sorted(t.mult.unique())
+    ax.set_xticks(ticks)
+    ax.set_xticklabels(["base"] + ["" if m == 1.5 else f"×{m:g}"
+                                   for m in ticks[1:]])
+    ax.set_xlim(0.7, xmax + 3.2)
+    ax.set_xlabel("wildfire penalty multiplier", fontsize=8.5, color=TEXT)
+    ax.set_ylabel("change in built MW vs no-penalty baseline", fontsize=8.5,
+                  color=TEXT)
+    tot = t[(t.run == "baseline") & (t.tech != "Storage")].build_mw.sum()
+    ax.set_title(f"{REGION_LABEL[region]}: new generation and storage built, "
+                 f"change by technology (baseline builds {tot:,.0f} MW of "
+                 "generation)", fontsize=10, color=TEXT, loc="left")
+    note = ("No change (< 1 MW) at any multiplier: " + ", ".join(still)
+            + ".   " if still else "")
+    note += ("Storage is power MW. x-axis: base = no penalty; the unlabelled "
+             "tick is ×1.5.")
+    fig.text(0.01, 0.0, note, fontsize=8, color=TEXT2, va="bottom",
+             wrap=True)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    return fig
+
+
+def change_map(R, p, region):
+    run = [r for r in R.runs if R.mult[r] == MAP_MULT][0]
+    d = p[(p.run == run) & (p.delta_mw.abs() >= MIN_MW)]
+    # widen the reroute-map extent so every changed plant is on the map
+    pad = 0.7                               # room for the largest circle
+    x0, x1 = min(R.xlim[0], d.lon.min() - pad), max(R.xlim[1], d.lon.max() + pad)
+    y0, y1 = min(R.ylim[0], d.lat.min() - pad), max(R.ylim[1], d.lat.max() + pad)
+    if (x0, x1, y0, y1) != (*R.xlim, *R.ylim):
+        R.xlim, R.ylim = (x0, x1), (y0, y1)
+        R.states = gpd.read_file(STATES_PATH, bbox=(x0, y0, x1, y1)
+                                 ).to_crs(4326)
+        R.ratio = ((x1 - x0) * np.cos(np.deg2rad((y0 + y1) / 2)) / (y1 - y0))
+
+    fig, ax = plt.subplots(figsize=(max(7, 6.6 * R.ratio), 6.6))
+    R.draw(ax, run)                         # background + line changes
+    for art in ax.lines:                    # lines as grey context only
+        art.set_color("#8a8a8a")
+        art.set_alpha(0.7)
+        if art.get_marker() not in ("None", None, ""):
+            art.set_markerfacecolor("#8a8a8a")
+    ax.set_title("")
+    smax = max(d.delta_mw.abs().max(), 1.0)
+    area = lambda mw: 30 + 900 * abs(mw) / smax
+    pts = d[["lon", "lat"]].to_numpy()
+    for r in d.sort_values("delta_mw", key=abs, ascending=False).itertuples():
+        c = color(r.tech)
+        if r.delta_mw > 0:
+            ax.scatter(r.lon, r.lat, s=area(r.delta_mw), fc=c, ec="white",
+                       lw=0.8, zorder=10)
+        else:
+            ax.scatter(r.lon, r.lat, s=area(r.delta_mw), fc="none", ec=c,
+                       lw=2.2, zorder=10)
+        # label right of the circle, or left if another plant sits just
+        # to the right (its circle or label would collide)
+        rad = np.sqrt(area(r.delta_mw)) / 2 + 3          # points
+        dx, dy = pts[:, 0] - r.lon, np.abs(pts[:, 1] - r.lat)
+        left = ((dx > 0) & (dx < 1.0) & (dy < 0.35)).any()
+        ax.annotate(f"{r.plant} {r.delta_mw:+,.0f}", (r.lon, r.lat),
+                    xytext=(-rad if left else rad, rad * 0.7),
+                    textcoords="offset points",
+                    ha="right" if left else "left", fontsize=7.5,
+                    color=TEXT, zorder=11,
+                    bbox=dict(fc="white", ec="none", alpha=0.75, pad=1))
+    gain, loss = d[d.delta_mw > 0].delta_mw.sum(), d[d.delta_mw < 0].delta_mw.sum()
+    ax.set_title(f"{REGION_LABEL[region]}: change in built generation by plant "
+                 f"at ×{MAP_MULT:g} vs no-penalty baseline   "
+                 f"(+{gain:,.0f} / {loss:,.0f} MW)", fontsize=11, color=TEXT,
+                 loc="left")
+
+    techs = list(dict.fromkeys(d.sort_values("tech").tech))
+    h = [Line2D([], [], marker="o", ls="", ms=8, mfc=color(t), mec="white",
+                label=t) for t in techs]
+    h += [Line2D([], [], marker="o", ls="", ms=8, mfc=TEXT2, mec="white",
+                 label="more built"),
+          Line2D([], [], marker="o", ls="", ms=8, mfc="none", mec=TEXT2,
+                 mew=2, label="less built")]
+    h.append(Line2D([], [], color="#8a8a8a", lw=2,
+                    label=f"lines built at ×{MAP_MULT:g} or baseline"))
+    h += [Patch(fc=lighten(CLASS_COLORS[k]), ec="0.6", lw=0.4,
+                label=f"{k} risk") for k in CLASS_ORDER]
+    fig.legend(handles=h, loc="lower center", ncol=6, fontsize=7.5,
+               frameon=False, bbox_to_anchor=(0.5, -0.05), labelcolor=TEXT,
+               title=(f"colour = technology · filled = more, hollow = less "
+                      f"· area ~ MW · units within {NET_KM:g} km netted into "
+                      f"one plant · changes < {MIN_MW:g} MW not drawn"),
+               title_fontproperties={"size": 8})
+    key = [Line2D([], [], marker="o", ls="", mfc="none", mec=TEXT2,
+                  ms=np.sqrt(area(mw)), label=f"{mw:,.0f} MW")
+           for mw in (smax / 4, smax)]
+    ax.legend(handles=key, loc="lower left", fontsize=7.5, labelcolor=TEXT,
+              title="size", title_fontsize=7.5, borderpad=1.0,
+              labelspacing=1.6, handletextpad=1.4, framealpha=0.85,
+              edgecolor="0.8")
+    return fig
+
+
+def save(fig, name):
+    fig.savefig(os.path.join(VIZ_DIR, name), dpi=150, bbox_inches="tight",
+                facecolor="white")
+    plt.close(fig)
+    print(f"   saved {name}")
+
+
+def main():
+    os.makedirs(VIZ_DIR, exist_ok=True)
+    tech_rows, plant_rows = [], []
+    for region in REGIONS:
+        u = load_units(region)
+        t = by_tech(u, region)
+        p = plants(u).assign(region=region)
+        swing = p.groupby("pid").delta_mw.apply(lambda d: d.abs().max() > 1)
+        p = p[p.pid.map(swing)]
+        tech_rows.append(t)
+        plant_rows.append(p)
+        print(f"[{region}] {u.name.nunique()} candidate units, "
+              f"{p.pid.nunique()} plants change > 1 MW")
+        save(change_figure(t, region), f"{region}_generation_change.png")
+        save(change_map(Region(region), p, region),
+             f"{region}_generation_change_map_x{MAP_MULT:g}.png")
+
+    cols = ["region", "run", "mult", "tech", "build_mw", "delta_mw"]
+    pd.concat(tech_rows)[cols].round(3).to_csv(
+        os.path.join(VIZ_DIR, "sweep_generation_by_tech.csv"), index=False)
+    cols = ["region", "run", "mult", "tech", "plant", "lon", "lat",
+            "build_mw", "delta_mw"]
+    pd.concat(plant_rows).sort_values(["region", "mult", "tech", "plant"])[
+        cols].round(4).to_csv(
+        os.path.join(VIZ_DIR, "sweep_generation_by_plant.csv"), index=False)
+    print("   saved sweep_generation_by_tech.csv, sweep_generation_by_plant.csv")
+
+
+if __name__ == "__main__":
+    main()
