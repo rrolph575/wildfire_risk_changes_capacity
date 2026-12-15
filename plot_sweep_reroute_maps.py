@@ -87,8 +87,9 @@ ZOOM_ONLY = os.environ.get("ZOOM_ONLY") == "1"
 MIN_LW = 1.0          # pt: thinnest line in the slide figure (baseline_x10)
 RING_PAD = 0.07       # deg added around an added line's extent for its box
 RING_MIN_R = 0.10     # deg: smallest half-size of a box (dots, short lines)
-BOX_MIN_DMW = 5.0     # MW: a line built in both runs is boxed if its MW
-                      # changes by more than this (as on the generation maps)
+BOX_MIN_DMW = 20.0    # MW: a line built in both runs is boxed if its MW
+                      # changes by more than this (5 MW boxed small
+                      # reshuffles among parallel upgrades)
 
 
 def lighten(c, a=BG_ALPHA):
