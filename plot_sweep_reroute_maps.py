@@ -26,7 +26,11 @@ OUTPUTS (outputs/sweep_viz/), per region:
   * <region>_reroute_maps_grid.png -- all 10 multipliers, 2 x 5
   * <region>_reroute_maps_summary.png -- three multipliers (x2, x5, x10), 1 x 3
   * <region>_reroute_maps_baseline_x10.png -- for slides, 1 x 2: all lines
-        built with no penalty (purple) | x10 vs baseline (usual colors)
+        built with no penalty (purple) | x10 vs baseline (usual colors).
+        Slide-only extras: added lines and dots get thin black boxes (one
+        box per group that would overlap), lines are drawn at least MIN_LW pt wide, the title counts
+        by kind ("1 new line + 8 upgrades added", two lines when mixed), and an added/dropped legend sample
+        is dashed when every such line is an upgrade.
   * <region>_reroute_maps_zoom.png -- close-up of the same three panels,
         drawing ONLY the lines whose build changes by > 1 MW in some run (the
         rows of <region>_corridor_survival.csv, written by
@@ -51,7 +55,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import ListedColormap, to_rgb
 from matplotlib.lines import Line2D
-from matplotlib.patches import Patch, Rectangle
+from matplotlib.patches import Ellipse, Patch, Rectangle
 from matplotlib.transforms import offset_copy
 
 from existing_line_upgrade_multipliers import CLASS_ORDER, load_grid
@@ -79,6 +83,9 @@ SHARED_FRAC = 0.5     # a line sharing more than this with a drawn one is offset
 SHARED_STEP = 3.0     # points between parallel lines on one corridor
 ZOOM_PAD = 0.12
 ZOOM_ONLY = os.environ.get("ZOOM_ONLY") == "1"
+MIN_LW = 1.0          # pt: thinnest line in the slide figure (baseline_x10)
+RING_PAD = 0.07       # deg added around an added line's extent for its box
+RING_MIN_R = 0.10     # deg: smallest half-size of a box (dots, short lines)
 
 
 def lighten(c, a=BG_ALPHA):
@@ -195,7 +202,8 @@ class Region:
         return {n: ("built", self.mw[run][n]) for n in self.mw.index
                 if self.mw[run][n] > 0}
 
-    def draw(self, ax, run, small=False, ch=None, title=None, title_fs=None):
+    def draw(self, ax, run, small=False, ch=None, title=None, title_fs=None,
+             min_lw=0.0, ring_added=False):
         ax.set_facecolor(OCEAN_COLOR)
         self.states.plot(ax=ax, color=LAND_COLOR, linewidth=0, zorder=0)
         ex, ey, arr = self.grid
@@ -229,7 +237,8 @@ class Region:
                 dx, dy = shift[n]
                 tr = offset_copy(tr, fig=ax.figure, x=dx * scale,
                                  y=dy * scale, units="points")
-            ax.plot(x, y, color=c, lw=width(mw, self.mw_max) * scale, ls=ls,
+            ax.plot(x, y, color=c,
+                    lw=max(width(mw, self.mw_max) * scale, min_lw), ls=ls,
                     solid_capstyle="round", zorder=z, transform=tr)
             if self.zoom and self.kind[n] == "new":
                 i = len(x) // 2
@@ -237,11 +246,14 @@ class Region:
                             textcoords="offset points", fontsize=7.5,
                             color=c, zorder=9, va="center")
 
+        if ring_added:
+            self._rings(ax, [n for n, (st, _) in ch.items() if st == "added"])
         n_add = sum(s == "added" for s, _ in ch.values())
         n_drop = sum(s == "dropped" for s, _ in ch.values())
         if title is None:
             title = f"×{self.mult[run]:g}   {n_add} added, {n_drop} dropped"
-        ax.set_title(title, fontsize=title_fs or (8 if small else 11),
+        self.title_text = ax.set_title(
+                     title, fontsize=title_fs or (8 if small else 11),
                      color=TEXT, loc="left")
         ax.set_xlim(*self.xlim)
         ax.set_ylim(*self.ylim)
@@ -251,14 +263,50 @@ class Region:
             ax.set_xticks([])
             ax.set_yticks([])
 
+    def _rings(self, ax, names):
+        """One thin black box around each group of added lines/dots; lines
+        whose boxes would overlap share one box."""
+        cos = np.cos(np.deg2rad(np.mean(self.ylim)))
+        # point sets in screen-equal degrees (x scaled by cos(lat))
+        groups = [np.column_stack([self.geoms[n][0] * cos, self.geoms[n][1]])
+                  for n in names]
+
+        def box(pts):
+            mid = (pts.min(0) + pts.max(0)) / 2
+            half = np.maximum((pts.max(0) - pts.min(0)) / 2 + RING_PAD,
+                              RING_MIN_R)
+            return mid - half, mid + half
+
+        merged = True
+        while merged:
+            merged = False
+            for i in range(len(groups)):
+                for j in range(i + 1, len(groups)):
+                    (lo1, hi1), (lo2, hi2) = box(groups[i]), box(groups[j])
+                    if np.all(lo1 < hi2) and np.all(lo2 < hi1):
+                        groups[i] = np.vstack([groups[i], groups.pop(j)])
+                        merged = True
+                        break
+                if merged:
+                    break
+        for g in groups:
+            (x0, y0), (x1, y1) = box(g)
+            ax.add_patch(Rectangle((x0 / cos, y0), (x1 - x0) / cos, y1 - y0,
+                                   fill=False, ec=TEXT, lw=0.7, zorder=8))
+
     def legend(self, fig, ncol, y=0.0, mult=None, fontsize=7.5,
-               baseline_panel=False, side=False):
+               baseline_panel=False, side=False, dashed=(), ring=False):
         at = f"×{mult:g}" if mult else "this penalty"
         lab = {"added": f"added: built at {at}, not in baseline",
                "dropped": f"dropped: built in baseline, not at {at}",
                "kept": "built in both (MW may differ)"}
-        h = [Line2D([], [], color=STATUS_COLOR[s], lw=2.5, label=lab[s])
+        h = [Line2D([], [], color=STATUS_COLOR[s], lw=2.5, label=lab[s],
+                    ls=(0, (3, 1.5)) if s in dashed else "-")
              for s in ("added", "dropped", "kept")]
+        if ring:
+            h.insert(1, Line2D([], [], ls="", marker="s", ms=11, mfc="none",
+                               mec=TEXT, mew=0.7,
+                               label=f"box = around lines added at {at}"))
         if baseline_panel:
             h.insert(0, Line2D([], [], color=STATUS_COLOR["built"], lw=2.5,
                                label="built in baseline (left panel)"))
@@ -354,15 +402,33 @@ def baseline_x10_figure(R, region):
             fig.add_axes(((pw + 0.15) / W, 0.0, pw / W, ph / (ph + 0.4)))]
     nb = len(R.built("baseline"))
     R.draw(axes[0], "baseline", small=True, ch=R.built("baseline"),
-           title=f"No penalty: {nb} lines built", title_fs=10.5)
+           title=f"No penalty: {nb} lines built", title_fs=10.5, min_lw=MIN_LW)
     ch = R.changes(run)
-    n_add = sum(s == "added" for s, _ in ch.values())
-    n_drop = sum(s == "dropped" for s, _ in ch.values())
+
+    def kinds(status):
+        return {R.kind[n] for n, (s, _) in ch.items() if s == status}
+
+    def count(status):
+        n = {k: sum(s == status and R.kind[m] == k for m, (s, _) in ch.items())
+             for k in ("new", "upgrade")}
+        parts = [f"{n['new']} new line{'s' * (n['new'] != 1)}"] * bool(
+            n["new"]) + [f"{n['upgrade']} upgrade{'s' * (n['upgrade'] != 1)}"
+                         ] * bool(n["upgrade"])
+        return f"{' + '.join(parts) or 'nothing'} {status}"
+
+    mixed = any(len(kinds(s)) > 1 for s in ("added", "dropped"))
     R.draw(axes[1], run, small=True,
-           title=f"×10: {n_add} added, {n_drop} dropped",
-           title_fs=10.5)
-    R.legend(fig, ncol=1, y=(2 * pw + 0.3) / W, mult=10, fontsize=8.5,
-             baseline_panel=True, side=True)
+           title=f"×10: {count('added')},{chr(10) if mixed else ' '}"
+                 f"{count('dropped')}",
+           title_fs=10.5, min_lw=MIN_LW, ring_added=True)
+    dashed = [s for s in ("added", "dropped") if kinds(s) == {"upgrade"}]
+    # legend starts right of the maps, or of a title wider than its panel
+    fig.canvas.draw()                      # lays out the title text
+    t = R.title_text.get_window_extent(fig.canvas.get_renderer())
+    x0 = max((2 * pw + 0.3) / W,
+             fig.transFigure.inverted().transform((t.x1, 0))[0] + 0.01)
+    R.legend(fig, ncol=1, y=x0, mult=10, fontsize=8.5,
+             baseline_panel=True, side=True, dashed=dashed, ring=True)
     save(fig, f"{region}_reroute_maps_baseline_x10.png")
 
 
