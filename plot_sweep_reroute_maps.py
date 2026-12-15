@@ -29,7 +29,7 @@ OUTPUTS (outputs/sweep_viz/), per region:
         built with no penalty (purple) | x10 vs baseline (usual colors).
         Slide-only extras: thin black boxes around lines added at x10 and
         lines built in both whose MW changes by > BOX_MIN_DMW (one box per
-        group that would overlap), lines are drawn at least MIN_LW pt wide, the title counts
+        group that would overlap; the same boxes in both panels), lines are drawn at least MIN_LW pt wide, the title counts
         by kind ("1 new line + 8 upgrades added", two lines when mixed), and an added/dropped legend sample
         is dashed when every such line is an upgrade.
   * <region>_reroute_maps_zoom.png -- close-up of the same three panels,
@@ -402,10 +402,15 @@ def baseline_x10_figure(R, region):
     fig = plt.figure(figsize=(W, ph + 0.4))
     axes = [fig.add_axes((0.0, 0.0, pw / W, ph / (ph + 0.4))),
             fig.add_axes(((pw + 0.15) / W, 0.0, pw / W, ph / (ph + 0.4)))]
+    ch = R.changes(run)
+    dmw = (R.mw[run] - R.mw["baseline"]).abs()
+    boxed = [n for n, (s, _) in ch.items()
+             if s == "added" or (s == "kept" and dmw[n] > BOX_MIN_DMW)]
+    # same boxes in both panels, so the eye can compare before and after
     nb = len(R.built("baseline"))
     R.draw(axes[0], "baseline", small=True, ch=R.built("baseline"),
-           title=f"No penalty: {nb} lines built", title_fs=10.5, min_lw=MIN_LW)
-    ch = R.changes(run)
+           title=f"No penalty: {nb} lines built", title_fs=10.5, min_lw=MIN_LW,
+           boxed=boxed)
 
     def kinds(status):
         return {R.kind[n] for n, (s, _) in ch.items() if s == status}
@@ -419,9 +424,6 @@ def baseline_x10_figure(R, region):
         return f"{' + '.join(parts) or 'nothing'} {status}"
 
     mixed = any(len(kinds(s)) > 1 for s in ("added", "dropped"))
-    dmw = (R.mw[run] - R.mw["baseline"]).abs()
-    boxed = [n for n, (s, _) in ch.items()
-             if s == "added" or (s == "kept" and dmw[n] > BOX_MIN_DMW)]
     R.draw(axes[1], run, small=True,
            title=f"×10: {count('added')},{chr(10) if mixed else ' '}"
                  f"{count('dropped')}",
@@ -434,8 +436,8 @@ def baseline_x10_figure(R, region):
              fig.transFigure.inverted().transform((t.x1, 0))[0] + 0.01)
     R.legend(fig, ncol=1, y=x0, mult=10, fontsize=8.5,
              baseline_panel=True, side=True, dashed=dashed,
-             box_label=("box = around lines added or with MW change\n"
-                        f"at ×10 (> {BOX_MIN_DMW:g} MW)"))
+             box_label=("box (same in both panels) = around lines added\n"
+                        f"or with MW change at ×10 (> {BOX_MIN_DMW:g} MW)"))
     save(fig, f"{region}_reroute_maps_baseline_x10.png")
 
 
