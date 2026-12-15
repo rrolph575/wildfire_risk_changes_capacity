@@ -29,8 +29,9 @@ OUTPUTS (outputs/sweep_viz/):
         counted in the title totals. Lines for context, colored as on the reroute maps
         (blue and green are used by no technology): blue = built in both
         runs; green = added at x10 (the model's
-        response to the wildfire cost penalty on new lines; the sweep did not
-        penalize upgrades); black = built only in the baseline, i.e.
+        response to the wildfire cost penalty; PENALIZED names what it was on:
+        new lines only in the first sweep, new lines and upgrades in the
+        rerun, picked from VIZ_DIR); black = built only in the baseline, i.e.
         dropped at x10. Line style = kind, as on the reroute maps: new line
         >= 230 kV solid (its route), upgrade < 230 kV dashed (straight).
         Width ~ sqrt(MW). Upgrades whose two buses share
@@ -63,6 +64,12 @@ from plot_sweep_reroute_maps import STATUS_COLOR, Region, lighten, width
 from plot_sweep_exposure_curve import end_labels, style
 from regional_absolute_risk_maps import CLASS_COLORS, STATES_PATH
 from sweep_results import REGIONS, VIZ_DIR, runs
+
+# what the sweep's penalty was applied to (legend text): the first sweep
+# (outputs/sweep_viz) penalized new lines only, the rerun
+# (outputs/sweep_viz_upgrade_penalty) new lines and upgrades
+PENALIZED = ("new lines and upgrades" if "upgrade_penalty" in VIZ_DIR
+             else "new lines")
 
 NET_KM = 2.0
 MIN_MW = 5.0
@@ -315,7 +322,7 @@ def change_map(R, p, region):
                     label="built in both runs"))
     h.append(Line2D([], [], color=STATUS_COLOR["added"], lw=2,
                     label=f"added at ×{MAP_MULT:g} (response to the "
-                          "wildfire cost penalty on new lines)"))
+                          f"wildfire cost penalty on {PENALIZED})"))
     h.append(Line2D([], [], color=STATUS_COLOR["dropped"], lw=2,
                     label=f"dropped at ×{MAP_MULT:g} (baseline only)"))
     h.append(Line2D([], [], color=TEXT2, lw=1.8,
