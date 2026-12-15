@@ -285,8 +285,9 @@ def figure(gdf, res):
              vmin=0, vmax=vmax, legend=True,
              legend_kwds={"label": "cost increase along the route (%)",
                           "shrink": 0.8})
-    ax.set_title(f"{len(gdf):,} existing TVA routes, re-costed on the "
-                 f"wildfire-penalised surface\n(same paths, new price — "
+    region_name = {"tva": "TVA", "socal": "SoCal"}.get(REGION, REGION)
+    ax.set_title(f"{len(gdf):,} existing {region_name} routes, re-costed on the "
+                 f"wildfire-penalized surface\n(same paths, new price — "
                  f"an upper bound; a re-run router would detour)", fontsize=11)
     ax.legend(handles=[Line2D([0], [0], color="0.72", lw=0.7,
                               label="state boundaries")],

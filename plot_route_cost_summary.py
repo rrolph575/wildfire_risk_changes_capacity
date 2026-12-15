@@ -104,7 +104,7 @@ def main():
 
     fig.suptitle("TVA transmission routes: cost before and after the "
                  "wildfire-risk penalty\n"
-                 "same paths re-costed on the penalised surface — an upper "
+                 "same paths re-costed on the penalized surface — an upper "
                  "bound, since a re-run router would detour", fontsize=13)
     out = os.path.join(PRODUCT_DIR, "tva_route_cost_summary.png")
     fig.savefig(out, dpi=140, bbox_inches="tight")

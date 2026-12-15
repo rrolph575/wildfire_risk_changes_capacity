@@ -114,7 +114,7 @@ def main():
         cb.outline.set_visible(False)
         ax.set_title(
             f"{REGION_LABEL[region]}: built MW per line across the penalty "
-            f"sweep (grey = not built)\nnew lines above the rule, upgrades "
+            f"sweep (gray = not built)\nnew lines above the rule, upgrades "
             f"below; each block sorted by high-risk share. "
             f"{n_same} lines built identically in every run not shown.",
             fontsize=9.5, color=TEXT, loc="left", pad=22)
