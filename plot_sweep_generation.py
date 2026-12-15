@@ -36,7 +36,9 @@ OUTPUTS (outputs/sweep_viz/):
         >= 230 kV solid (its route), upgrade < 230 kV dashed (straight).
         Width ~ sqrt(MW). Upgrades whose two buses share
         a point are dots in the same colors (hollow = dropped). Circle area ~ |MW|; filled = more built, hollow = less
-        built; every drawn plant is labeled with its net change.
+        built; every drawn plant is labeled with its net change, placed
+        clear of other labels, circles and the size key (place_labels; a
+        thin gray leader line when the label sits away from its circle).
   * sweep_generation_by_tech.csv -- region, run, mult, tech, build_mw,
         delta_mw (vs baseline). Includes storage (power MW).
   * sweep_generation_by_plant.csv -- region, run, mult, tech, plant, lon,
@@ -276,7 +278,7 @@ def change_map(R, p, region):
     ax.set_title("")
     smax = max(d.delta_mw.abs().max(), 1.0)
     area = lambda mw: 30 + 900 * abs(mw) / smax
-    pts = d[["lon", "lat"]].to_numpy()
+    labels = []                    # placed after the legends, see below
     for r in d.sort_values("delta_mw", key=abs, ascending=False).itertuples():
         c = color(r.tech)
         if r.delta_mw > 0:
@@ -285,17 +287,8 @@ def change_map(R, p, region):
         else:
             ax.scatter(r.lon, r.lat, s=area(r.delta_mw), fc="none", ec=c,
                        lw=2.2, zorder=10)
-        # label right of the circle, or left if another plant sits just
-        # to the right (its circle or label would collide)
-        rad = np.sqrt(area(r.delta_mw)) / 2 + 3          # points
-        dx, dy = pts[:, 0] - r.lon, np.abs(pts[:, 1] - r.lat)
-        left = ((dx > 0) & (dx < 1.0) & (dy < 0.35)).any()
-        ax.annotate(f"{r.plant} {r.delta_mw:+,.0f}", (r.lon, r.lat),
-                    xytext=(-rad if left else rad, rad * 0.7),
-                    textcoords="offset points",
-                    ha="right" if left else "left", fontsize=7.5,
-                    color=TEXT, zorder=11,
-                    bbox=dict(fc="white", ec="none", alpha=0.75, pad=1))
+        labels.append((f"{r.plant} {r.delta_mw:+,.0f}", r.lon, r.lat,
+                       np.sqrt(area(r.delta_mw)) / 2))   # radius, points
     if len(far):
         ax.text(0.99, 0.99, "Not on map (far outside the region):\n" + "\n".join(
                     f"{r.plant} {r.delta_mw:+,.0f} MW ({r.tech}, "
@@ -348,7 +341,67 @@ def change_map(R, p, region):
               title="size", title_fontsize=7.5, borderpad=1.0,
               labelspacing=1.6, handletextpad=1.4, framealpha=0.85,
               edgecolor="0.8")
+    place_labels(ax, labels)
     return fig
+
+
+def place_labels(ax, labels):
+    """Label each plant (largest first) at the first spot that overlaps no
+    placed label, plant circle, size key or note: beside the circle in 8
+    directions, then farther out with a thin leader line. If no spot is
+    free, the label goes right of its circle anyway."""
+    fig = ax.figure
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    px = fig.dpi / 72                                   # pixels per point
+    circles = [(*ax.transData.transform((x, y)), (r + 1) * px)
+               for _, x, y, r in labels]
+    taken = [t.get_window_extent(rend) for t in ax.texts]
+    if ax.get_legend():
+        taken.append(ax.get_legend().get_window_extent(rend))
+    frame = ax.get_window_extent(rend)
+
+    def hits_circle(bb):
+        for cx, cy, cr in circles:
+            nx, ny = min(max(cx, bb.x0), bb.x1), min(max(cy, bb.y0), bb.y1)
+            if np.hypot(cx - nx, cy - ny) < cr:
+                return True
+        return False
+
+    def put(text, x, y, rad, ux, uy, extra, leader=False):
+        d = rad + extra
+        return ax.annotate(
+            text, (x, y), xytext=(ux * d, uy * d), textcoords="offset points",
+            ha="left" if ux > 0 else "right",
+            va="center" if abs(uy) < 1 else ("bottom" if uy > 0 else "top"),
+            fontsize=7.5, color=TEXT, zorder=11,
+            bbox=dict(fc="white", ec="none", alpha=0.75, pad=1),
+            arrowprops=None if not leader else dict(
+                arrowstyle="-", color=TEXT2, lw=0.6, shrinkA=0,
+                shrinkB=rad))
+
+    dirs = [(1, 0.5), (-1, 0.5), (1, -0.5), (-1, -0.5),
+            (0.3, 1), (-0.3, 1), (0.3, -1), (-0.3, -1)]
+    for text, x, y, rad in labels:
+        placed = None
+        for extra in (3, 14, 28, 44, 62):
+            for ux, uy in dirs:
+                # measured without the leader (its extent would include it)
+                a = put(text, x, y, rad, ux, uy, extra)
+                bb = a.get_window_extent(rend)
+                a.remove()
+                if (frame.x0 <= bb.x0 and bb.x1 <= frame.x1
+                        and frame.y0 <= bb.y0 and bb.y1 <= frame.y1
+                        and not any(bb.overlaps(t) for t in taken)
+                        and not hits_circle(bb)):
+                    put(text, x, y, rad, ux, uy, extra, leader=extra > 3)
+                    placed = bb
+                    break
+            if placed:
+                break
+        if placed is None:
+            placed = put(text, x, y, rad, 1, 0.5, 3).get_window_extent(rend)
+        taken.append(placed)
 
 
 def save(fig, name):
