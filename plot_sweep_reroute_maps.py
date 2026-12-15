@@ -29,9 +29,10 @@ OUTPUTS (outputs/sweep_viz/), per region:
         built with no penalty (purple) | x10 vs baseline (usual colors).
         Slide-only extras: thin black boxes around lines added at x10 and
         lines built in both whose MW changes by > BOX_MIN_DMW (one box per
-        group that would overlap; the same boxes in both panels), lines are drawn at least MIN_LW pt wide, the title counts
-        by kind ("1 new line + 8 upgrades added", two lines when mixed), and an added/dropped legend sample
-        is dashed when every such line is an upgrade.
+        group that would overlap; the same boxes in both panels); lines
+        drawn at least MIN_LW pt wide; the title counts by kind ("1 new
+        line + 8 upgrades added", two lines when mixed); an added/dropped
+        legend sample is dashed when every such line is an upgrade.
   * <region>_reroute_maps_zoom.png -- close-up of the same three panels,
         drawing ONLY the lines whose build changes by > 1 MW in some run (the
         rows of <region>_corridor_survival.csv, written by
@@ -56,7 +57,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import ListedColormap, to_rgb
 from matplotlib.lines import Line2D
-from matplotlib.patches import Ellipse, Patch, Rectangle
+from matplotlib.patches import Patch, Rectangle
 from matplotlib.transforms import offset_copy
 
 from existing_line_upgrade_multipliers import CLASS_ORDER, load_grid
