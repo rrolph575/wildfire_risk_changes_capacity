@@ -14,6 +14,8 @@ WHAT IS LOADED (per region, per run):
   * Runs: baseline = TVA nowildfire_*; SoCal any *_nowildfire_dispatch (all
     10 are identical). Penalty runs = wfpenalty_high_x<m>_*_wildfire_dispatch.
     The baseline is given multiplier 1.0 (no penalty) for plotting.
+    A penalty run without summary/transmission_capacity.csv (unfinished or
+    failed) is skipped with a WARNING, so plots then lack that multiplier.
 
 GEOMETRY AND RISK-CLASS SHARES (length-weighted for both kinds):
   * new: the line's least-cost route from
@@ -65,7 +67,8 @@ from route_cost_sensitivity import high_tag
 SWEEP = os.environ.get(
     "SWEEP", "/projects/alcaps/jpotts/wildfire_cost_penalty_future_with_fuel")
 REGIONS = os.environ.get("REGIONS", "tva socal").split()
-VIZ_DIR = os.path.join(OUT_DIR, "outputs", "sweep_viz")
+VIZ_DIR = os.environ.get(
+    "VIZ_DIR", os.path.join(OUT_DIR, "outputs", "sweep_viz"))
 SYS_DIR = {"tva": "TVA", "socal": "SC_ESPRS"}
 BASE_GLOB = {"tva": "nowildfire_*", "socal": "*_nowildfire_dispatch"}
 SHARES = [f"share_{k}" for k in CLASS_ORDER + ["outside"]]
@@ -82,6 +85,12 @@ def runs(region):
     pen = []
     for p in glob.glob(os.path.join(d, "wfpenalty_high_x*_wildfire_dispatch")):
         m = float(re.search(r"_x([0-9.]+)_", os.path.basename(p)).group(1))
+        if not os.path.exists(os.path.join(p, "summary",
+                                           "transmission_capacity.csv")):
+            # unfinished/failed run (e.g. SoCal x6 of the rerun, 2026-12-11)
+            print(f"   WARNING [{region}] x{m:g} has no results yet; "
+                  f"skipped: {os.path.basename(p)}")
+            continue
         pen.append((f"x{high_tag(m)}", m, p))
     return out + sorted(pen, key=lambda t: t[1])
 

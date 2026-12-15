@@ -1,0 +1,177 @@
+region,run,mult,tech,build_mw,delta_mw
+tva,baseline,1.0,Coal,5724.23,0.0
+tva,baseline,1.0,Gas CC,8300.375,0.0
+tva,baseline,1.0,Gas CT,7298.148,0.0
+tva,baseline,1.0,Gas steam,460.267,0.0
+tva,baseline,1.0,Hydro,2195.851,0.0
+tva,baseline,1.0,Nuclear,593.488,0.0
+tva,baseline,1.0,Solar PV,537.499,0.0
+tva,baseline,1.0,Storage,290.902,0.0
+tva,x1point5,1.5,Coal,5724.23,0.0
+tva,x1point5,1.5,Gas CC,8300.375,0.0
+tva,x1point5,1.5,Gas CT,7298.148,0.0
+tva,x1point5,1.5,Gas steam,460.267,0.0
+tva,x1point5,1.5,Hydro,2195.851,0.0
+tva,x1point5,1.5,Nuclear,596.13,2.642
+tva,x1point5,1.5,Solar PV,537.499,0.0
+tva,x1point5,1.5,Storage,288.26,-2.642
+tva,x2,2.0,Coal,5724.23,0.0
+tva,x2,2.0,Gas CC,8300.375,0.0
+tva,x2,2.0,Gas CT,7298.148,0.0
+tva,x2,2.0,Gas steam,460.267,0.0
+tva,x2,2.0,Hydro,2195.851,0.0
+tva,x2,2.0,Nuclear,596.256,2.767
+tva,x2,2.0,Solar PV,538.145,0.646
+tva,x2,2.0,Storage,288.074,-2.828
+tva,x3,3.0,Coal,5724.23,0.0
+tva,x3,3.0,Gas CC,8300.375,0.0
+tva,x3,3.0,Gas CT,7298.148,0.0
+tva,x3,3.0,Gas steam,460.267,0.0
+tva,x3,3.0,Hydro,2195.851,0.0
+tva,x3,3.0,Nuclear,600.561,7.073
+tva,x3,3.0,Solar PV,519.216,-18.282
+tva,x3,3.0,Storage,285.566,-5.336
+tva,x4,4.0,Coal,5724.23,0.0
+tva,x4,4.0,Gas CC,8300.375,0.0
+tva,x4,4.0,Gas CT,7298.148,0.0
+tva,x4,4.0,Gas steam,460.267,0.0
+tva,x4,4.0,Hydro,2195.851,0.0
+tva,x4,4.0,Nuclear,602.011,8.523
+tva,x4,4.0,Solar PV,516.533,-20.966
+tva,x4,4.0,Storage,284.387,-6.515
+tva,x5,5.0,Coal,5724.271,0.042
+tva,x5,5.0,Gas CC,8300.375,0.0
+tva,x5,5.0,Gas CT,7298.148,0.0
+tva,x5,5.0,Gas steam,460.267,0.0
+tva,x5,5.0,Hydro,2185.966,-9.885
+tva,x5,5.0,Nuclear,622.154,28.666
+tva,x5,5.0,Solar PV,476.127,-61.372
+tva,x5,5.0,Storage,277.903,-12.999
+tva,x6,6.0,Coal,5724.23,0.0
+tva,x6,6.0,Gas CC,8300.375,0.0
+tva,x6,6.0,Gas CT,7298.148,0.0
+tva,x6,6.0,Gas steam,460.267,0.0
+tva,x6,6.0,Hydro,2185.966,-9.885
+tva,x6,6.0,Nuclear,628.444,34.955
+tva,x6,6.0,Solar PV,476.148,-61.351
+tva,x6,6.0,Storage,271.651,-19.251
+tva,x7,7.0,Coal,5724.23,0.0
+tva,x7,7.0,Gas CC,8300.375,0.0
+tva,x7,7.0,Gas CT,7298.148,0.0
+tva,x7,7.0,Gas steam,460.267,0.0
+tva,x7,7.0,Hydro,2185.966,-9.885
+tva,x7,7.0,Nuclear,629.13,35.642
+tva,x7,7.0,Solar PV,474.005,-63.494
+tva,x7,7.0,Storage,271.166,-19.737
+tva,x8,8.0,Coal,5657.345,-66.884
+tva,x8,8.0,Gas CC,8300.375,0.0
+tva,x8,8.0,Gas CT,7298.148,0.0
+tva,x8,8.0,Gas steam,460.267,0.0
+tva,x8,8.0,Hydro,2185.966,-9.885
+tva,x8,8.0,Nuclear,695.366,101.878
+tva,x8,8.0,Solar PV,482.897,-54.601
+tva,x8,8.0,Storage,272.86,-18.042
+tva,x9,9.0,Coal,5642.095,-82.134
+tva,x9,9.0,Gas CC,8300.375,0.0
+tva,x9,9.0,Gas CT,7298.148,0.0
+tva,x9,9.0,Gas steam,460.267,0.0
+tva,x9,9.0,Hydro,2185.966,-9.885
+tva,x9,9.0,Nuclear,708.569,115.081
+tva,x9,9.0,Solar PV,520.122,-17.376
+tva,x9,9.0,Storage,278.518,-12.384
+tva,x10,10.0,Coal,5637.198,-87.031
+tva,x10,10.0,Gas CC,8300.375,0.0
+tva,x10,10.0,Gas CT,7298.148,0.0
+tva,x10,10.0,Gas steam,460.267,0.0
+tva,x10,10.0,Hydro,2185.966,-9.885
+tva,x10,10.0,Nuclear,728.065,134.577
+tva,x10,10.0,Solar PV,491.457,-46.042
+tva,x10,10.0,Storage,276.797,-14.105
+socal,baseline,1.0,Coal,0.0,0.0
+socal,baseline,1.0,Gas CT,5413.617,0.0
+socal,baseline,1.0,Gas GT,1100.642,0.0
+socal,baseline,1.0,Gas steam,521.22,0.0
+socal,baseline,1.0,Hydro,0.0,0.0
+socal,baseline,1.0,Solar PV,0.0,0.0
+socal,baseline,1.0,Storage,466.702,0.0
+socal,baseline,1.0,Wind,3768.869,0.0
+socal,x1point5,1.5,Coal,0.0,0.0
+socal,x1point5,1.5,Gas CT,5413.617,0.0
+socal,x1point5,1.5,Gas GT,1100.642,0.0
+socal,x1point5,1.5,Gas steam,521.22,0.0
+socal,x1point5,1.5,Hydro,0.0,0.0
+socal,x1point5,1.5,Solar PV,0.0,0.0
+socal,x1point5,1.5,Storage,466.702,0.0
+socal,x1point5,1.5,Wind,3768.869,0.0
+socal,x2,2.0,Coal,0.0,0.0
+socal,x2,2.0,Gas CT,5414.614,0.998
+socal,x2,2.0,Gas GT,1107.144,6.502
+socal,x2,2.0,Gas steam,521.22,0.0
+socal,x2,2.0,Hydro,0.0,0.0
+socal,x2,2.0,Solar PV,0.0,0.0
+socal,x2,2.0,Storage,459.202,-7.5
+socal,x2,2.0,Wind,3768.869,0.0
+socal,x3,3.0,Coal,0.0,0.0
+socal,x3,3.0,Gas CT,5421.117,7.5
+socal,x3,3.0,Gas GT,1100.642,0.0
+socal,x3,3.0,Gas steam,521.22,0.0
+socal,x3,3.0,Hydro,0.0,0.0
+socal,x3,3.0,Solar PV,0.0,0.0
+socal,x3,3.0,Storage,459.202,-7.5
+socal,x3,3.0,Wind,3768.869,0.0
+socal,x4,4.0,Coal,0.0,0.0
+socal,x4,4.0,Gas CT,5421.181,7.564
+socal,x4,4.0,Gas GT,1222.94,122.298
+socal,x4,4.0,Gas steam,521.22,0.0
+socal,x4,4.0,Hydro,0.0,0.0
+socal,x4,4.0,Solar PV,0.0,0.0
+socal,x4,4.0,Storage,459.202,-7.5
+socal,x4,4.0,Wind,3646.507,-122.362
+socal,x5,5.0,Coal,0.0,0.0
+socal,x5,5.0,Gas CT,5442.743,29.126
+socal,x5,5.0,Gas GT,1376.552,275.91
+socal,x5,5.0,Gas steam,521.22,0.0
+socal,x5,5.0,Hydro,0.0,0.0
+socal,x5,5.0,Solar PV,0.0,0.0
+socal,x5,5.0,Storage,459.202,-7.5
+socal,x5,5.0,Wind,3471.332,-297.537
+socal,x6,6.0,Coal,0.0,0.0
+socal,x6,6.0,Gas CT,5453.83,40.213
+socal,x6,6.0,Gas GT,1442.459,341.817
+socal,x6,6.0,Gas steam,521.22,0.0
+socal,x6,6.0,Hydro,0.0,0.0
+socal,x6,6.0,Solar PV,0.0,0.0
+socal,x6,6.0,Storage,459.202,-7.5
+socal,x6,6.0,Wind,3394.339,-374.53
+socal,x7,7.0,Coal,0.0,0.0
+socal,x7,7.0,Gas CT,5511.181,97.564
+socal,x7,7.0,Gas GT,1601.367,500.725
+socal,x7,7.0,Gas steam,521.22,0.0
+socal,x7,7.0,Hydro,0.0,0.0
+socal,x7,7.0,Solar PV,0.0,0.0
+socal,x7,7.0,Storage,459.202,-7.5
+socal,x7,7.0,Wind,3175.218,-593.651
+socal,x8,8.0,Coal,0.0,0.0
+socal,x8,8.0,Gas CT,5511.181,97.564
+socal,x8,8.0,Gas GT,1610.267,509.625
+socal,x8,8.0,Gas steam,521.22,0.0
+socal,x8,8.0,Hydro,0.0,0.0
+socal,x8,8.0,Solar PV,0.0,0.0
+socal,x8,8.0,Storage,459.202,-7.5
+socal,x8,8.0,Wind,3166.318,-602.551
+socal,x9,9.0,Coal,0.0,0.0
+socal,x9,9.0,Gas CT,5511.181,97.564
+socal,x9,9.0,Gas GT,1600.462,499.82
+socal,x9,9.0,Gas steam,521.22,0.0
+socal,x9,9.0,Hydro,0.0,0.0
+socal,x9,9.0,Solar PV,0.0,0.0
+socal,x9,9.0,Storage,459.202,-7.5
+socal,x9,9.0,Wind,3188.936,-579.933
+socal,x10,10.0,Coal,0.0,0.0
+socal,x10,10.0,Gas CT,5511.181,97.564
+socal,x10,10.0,Gas GT,1599.324,498.682
+socal,x10,10.0,Gas steam,521.22,0.0
+socal,x10,10.0,Hydro,0.0,0.0
+socal,x10,10.0,Solar PV,0.0,0.0
+socal,x10,10.0,Storage,459.202,-7.5
+socal,x10,10.0,Wind,3191.045,-577.824

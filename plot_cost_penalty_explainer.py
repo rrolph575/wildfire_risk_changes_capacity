@@ -8,7 +8,7 @@ and how the ~2.8 km risk classes act on the 90 m cost surface. Made because
 Figure 1 -- the penalty in action over a small window:
     (a) risk class, on the ~2.8 km fire-weather grid
     (b) original cost, 90 m
-    (c) adjusted cost, 90 m, same colour scale as (b)
+    (c) adjusted cost, 90 m, same color scale as (b)
     (d) the multiplier actually applied (adjusted / original), 90 m -- shows the
         penalty is blocky at 2.8 km even though the cost grid is 90 m
 
@@ -127,7 +127,7 @@ def figure_zoom(cells):
     # (b) and (c) share a colour scale so the change is honestly small
     for ax, a, ttl in [
             (ax_b, orig, "(b) original cost, 90 m\ntva_lcp_default_agg_costs.tif"),
-            (ax_c, adj, "(c) adjusted cost, 90 m — same colour scale as (b)\n"
+            (ax_c, adj, "(c) adjusted cost, 90 m — same color scale as (b)\n"
                         "tva_cost_risk_penalty_90m.tif")]:
         im = ax.imshow(a, extent=ext, origin="upper", cmap=COST_CMAP,
                        vmin=lo, vmax=hi, interpolation="nearest")

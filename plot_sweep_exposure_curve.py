@@ -163,7 +163,7 @@ def main():
              "(exposure of the wires, whatever they carry).\n"
              "GW-km: built capacity × km in each class (how much transfer "
              "capability depends on that land if lines are shut off or "
-             "lost to fire).   x-axis: base = no penalty; the unlabelled "
+             "lost to fire).   x-axis: base = no penalty; the unlabeled "
              "tick is ×1.5.",
              fontsize=9, color=TEXT2, va="bottom")
     out = os.path.join(VIZ_DIR, "sweep_exposure_curve.png")

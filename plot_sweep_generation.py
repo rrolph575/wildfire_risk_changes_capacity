@@ -9,7 +9,7 @@ unit; candidate rows carry build_capacity_mw), summary/storage_capacity.csv
 sweep_results.runs(): the no-penalty baseline is plotted at multiplier 1.
 
 TECHNOLOGY = technology_type / fuel / prime_mover, mapped to a short label
-(Wind, Solar PV, Gas CT, ...). Each technology keeps one colour in every
+(Wind, Solar PV, Gas CT, ...). Each technology keeps one color in every
 figure and region.
 
 PLANT NETTING: many unit-level changes are solver ties between identical
@@ -23,16 +23,19 @@ OUTPUTS (outputs/sweep_viz/):
         one line per technology that changes, against the multiplier;
         technologies that never change are listed under the plot.
   * <region>_generation_change_map_x10.png -- net change by plant at x10 over
-        the risk classes. Lines for context, coloured as on the reroute maps
+        the risk classes. The map extent follows the built lines, widened by at
+        most MAX_WIDEN_DEG for changed plants; plants farther out (e.g. TVA's
+        Yum Yum Sol near Sioux City) are listed in a note on the map and still
+        counted in the title totals. Lines for context, colored as on the reroute maps
         (blue and green are used by no technology): blue = built in both
         runs; green = added at x10 (the model's
         response to the wildfire cost penalty on new lines; the sweep did not
-        penalise upgrades); black = built only in the baseline, i.e.
+        penalize upgrades); black = built only in the baseline, i.e.
         dropped at x10. Line style = kind, as on the reroute maps: new line
         >= 230 kV solid (its route), upgrade < 230 kV dashed (straight).
         Width ~ sqrt(MW). Upgrades whose two buses share
-        a point are dots in the same colours (hollow = dropped). Circle area ~ |MW|; filled = more built, hollow = less
-        built; every drawn plant is labelled with its net change.
+        a point are dots in the same colors (hollow = dropped). Circle area ~ |MW|; filled = more built, hollow = less
+        built; every drawn plant is labeled with its net change.
   * sweep_generation_by_tech.csv -- region, run, mult, tech, build_mw,
         delta_mw (vs baseline). Includes storage (power MW).
   * sweep_generation_by_plant.csv -- region, run, mult, tech, plant, lon,
@@ -64,11 +67,12 @@ from sweep_results import REGIONS, VIZ_DIR, runs
 NET_KM = 2.0
 MIN_MW = 5.0
 MAP_MULT = 10.0
+MAX_WIDEN_DEG = 2.0   # widen the map at most this far beyond the lines for a plant
 REGION_LABEL = {"tva": "TVA", "socal": "SoCal"}
 TEXT = "#191919"
 TEXT2 = "#666666"
 
-# fixed colour per technology (reference categorical palette, fixed order)
+# fixed color per technology (reference categorical palette, fixed order)
 # Blue and green are reserved for line status (built in both runs / added),
 # shared with plot_sweep_reroute_maps.py, so no technology uses them. Red and
 # magenta are close, but Nuclear/Storage are TVA-only and Gas GT SoCal-only,
@@ -219,7 +223,7 @@ def change_figure(t, region):
                  "generation)", fontsize=10, color=TEXT, loc="left")
     note = ("No change (< 1 MW) at any multiplier: " + ", ".join(still)
             + ".   " if still else "")
-    note += ("Storage is power MW. x-axis: base = no penalty; the unlabelled "
+    note += ("Storage is power MW. x-axis: base = no penalty; the unlabeled "
              "tick is ×1.5.")
     fig.text(0.01, 0.0, note, fontsize=8, color=TEXT2, va="bottom",
              wrap=True)
@@ -229,8 +233,14 @@ def change_figure(t, region):
 
 def change_map(R, p, region):
     run = [r for r in R.runs if R.mult[r] == MAP_MULT][0]
-    d = p[(p.run == run) & (p.delta_mw.abs() >= MIN_MW)]
-    # widen the reroute-map extent so every changed plant is on the map
+    d_all = p[(p.run == run) & (p.delta_mw.abs() >= MIN_MW)]
+    # widen the reroute-map extent for changed plants, but at most
+    # MAX_WIDEN_DEG; plants farther out are listed in a note instead
+    near = ((d_all.lon > R.xlim[0] - MAX_WIDEN_DEG)
+            & (d_all.lon < R.xlim[1] + MAX_WIDEN_DEG)
+            & (d_all.lat > R.ylim[0] - MAX_WIDEN_DEG)
+            & (d_all.lat < R.ylim[1] + MAX_WIDEN_DEG))
+    d, far = d_all[near], d_all[~near]
     pad = 0.7                               # room for the largest circle
     x0, x1 = min(R.xlim[0], d.lon.min() - pad), max(R.xlim[1], d.lon.max() + pad)
     y0, y1 = min(R.ylim[0], d.lat.min() - pad), max(R.ylim[1], d.lat.max() + pad)
@@ -279,7 +289,16 @@ def change_map(R, p, region):
                     ha="right" if left else "left", fontsize=7.5,
                     color=TEXT, zorder=11,
                     bbox=dict(fc="white", ec="none", alpha=0.75, pad=1))
-    gain, loss = d[d.delta_mw > 0].delta_mw.sum(), d[d.delta_mw < 0].delta_mw.sum()
+    if len(far):
+        ax.text(0.99, 0.99, "Not on map (far outside the region):\n" + "\n".join(
+                    f"{r.plant} {r.delta_mw:+,.0f} MW ({r.tech}, "
+                    f"{r.lon:.1f}, {r.lat:.1f})" for r in far.itertuples())
+                + "\nincluded in the totals above",
+                transform=ax.transAxes, ha="right", va="top", fontsize=7.5,
+                color=TEXT, zorder=12,
+                bbox=dict(fc="white", ec="0.8", alpha=0.9, pad=3))
+    gain = d_all[d_all.delta_mw > 0].delta_mw.sum()
+    loss = d_all[d_all.delta_mw < 0].delta_mw.sum()
     ax.set_title(f"{REGION_LABEL[region]}: change in built generation by plant "
                  f"at ×{MAP_MULT:g} vs no-penalty baseline   "
                  f"(+{gain:,.0f} / {loss:,.0f} MW)", fontsize=11, color=TEXT,
@@ -310,8 +329,8 @@ def change_map(R, p, region):
     h += [Patch(fc=lighten(CLASS_COLORS[k]), ec="0.6", lw=0.4,
                 label=f"{k} risk") for k in CLASS_ORDER]
     fig.legend(handles=h, loc="lower center", ncol=4, fontsize=7.5,
-               frameon=False, bbox_to_anchor=(0.5, -0.05), labelcolor=TEXT,
-               title=(f"colour = technology · filled = more, hollow = less "
+               frameon=False, bbox_to_anchor=(0.5, -0.10), labelcolor=TEXT,
+               title=(f"color = technology · filled = more, hollow = less "
                       f"· area ~ MW · units within {NET_KM:g} km netted into "
                       f"one plant · changes < {MIN_MW:g} MW not drawn"),
                title_fontproperties={"size": 8})
