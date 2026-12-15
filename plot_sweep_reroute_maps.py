@@ -27,8 +27,9 @@ OUTPUTS (outputs/sweep_viz/), per region:
   * <region>_reroute_maps_summary.png -- three multipliers (x2, x5, x10), 1 x 3
   * <region>_reroute_maps_baseline_x10.png -- for slides, 1 x 2: all lines
         built with no penalty (purple) | x10 vs baseline (usual colors).
-        Slide-only extras: added lines and dots get thin black boxes (one
-        box per group that would overlap), lines are drawn at least MIN_LW pt wide, the title counts
+        Slide-only extras: thin black boxes around lines added at x10 and
+        lines built in both whose MW changes by > BOX_MIN_DMW (one box per
+        group that would overlap), lines are drawn at least MIN_LW pt wide, the title counts
         by kind ("1 new line + 8 upgrades added", two lines when mixed), and an added/dropped legend sample
         is dashed when every such line is an upgrade.
   * <region>_reroute_maps_zoom.png -- close-up of the same three panels,
@@ -86,6 +87,8 @@ ZOOM_ONLY = os.environ.get("ZOOM_ONLY") == "1"
 MIN_LW = 1.0          # pt: thinnest line in the slide figure (baseline_x10)
 RING_PAD = 0.07       # deg added around an added line's extent for its box
 RING_MIN_R = 0.10     # deg: smallest half-size of a box (dots, short lines)
+BOX_MIN_DMW = 5.0     # MW: a line built in both runs is boxed if its MW
+                      # changes by more than this (as on the generation maps)
 
 
 def lighten(c, a=BG_ALPHA):
@@ -203,7 +206,7 @@ class Region:
                 if self.mw[run][n] > 0}
 
     def draw(self, ax, run, small=False, ch=None, title=None, title_fs=None,
-             min_lw=0.0, ring_added=False):
+             min_lw=0.0, boxed=()):
         ax.set_facecolor(OCEAN_COLOR)
         self.states.plot(ax=ax, color=LAND_COLOR, linewidth=0, zorder=0)
         ex, ey, arr = self.grid
@@ -246,8 +249,8 @@ class Region:
                             textcoords="offset points", fontsize=7.5,
                             color=c, zorder=9, va="center")
 
-        if ring_added:
-            self._rings(ax, [n for n, (st, _) in ch.items() if st == "added"])
+        if len(boxed):
+            self._rings(ax, list(boxed))
         n_add = sum(s == "added" for s, _ in ch.values())
         n_drop = sum(s == "dropped" for s, _ in ch.values())
         if title is None:
@@ -295,7 +298,7 @@ class Region:
                                    fill=False, ec=TEXT, lw=0.7, zorder=8))
 
     def legend(self, fig, ncol, y=0.0, mult=None, fontsize=7.5,
-               baseline_panel=False, side=False, dashed=(), ring=False):
+               baseline_panel=False, side=False, dashed=(), box_label=None):
         at = f"×{mult:g}" if mult else "this penalty"
         lab = {"added": f"added: built at {at}, not in baseline",
                "dropped": f"dropped: built in baseline, not at {at}",
@@ -303,10 +306,9 @@ class Region:
         h = [Line2D([], [], color=STATUS_COLOR[s], lw=2.5, label=lab[s],
                     ls=(0, (3, 1.5)) if s in dashed else "-")
              for s in ("added", "dropped", "kept")]
-        if ring:
+        if box_label:
             h.insert(1, Line2D([], [], ls="", marker="s", ms=11, mfc="none",
-                               mec=TEXT, mew=0.7,
-                               label=f"box = around lines added at {at}"))
+                               mec=TEXT, mew=0.7, label=box_label))
         if baseline_panel:
             h.insert(0, Line2D([], [], color=STATUS_COLOR["built"], lw=2.5,
                                label="built in baseline (left panel)"))
@@ -417,10 +419,13 @@ def baseline_x10_figure(R, region):
         return f"{' + '.join(parts) or 'nothing'} {status}"
 
     mixed = any(len(kinds(s)) > 1 for s in ("added", "dropped"))
+    dmw = (R.mw[run] - R.mw["baseline"]).abs()
+    boxed = [n for n, (s, _) in ch.items()
+             if s == "added" or (s == "kept" and dmw[n] > BOX_MIN_DMW)]
     R.draw(axes[1], run, small=True,
            title=f"×10: {count('added')},{chr(10) if mixed else ' '}"
                  f"{count('dropped')}",
-           title_fs=10.5, min_lw=MIN_LW, ring_added=True)
+           title_fs=10.5, min_lw=MIN_LW, boxed=boxed)
     dashed = [s for s in ("added", "dropped") if kinds(s) == {"upgrade"}]
     # legend starts right of the maps, or of a title wider than its panel
     fig.canvas.draw()                      # lays out the title text
@@ -428,7 +433,9 @@ def baseline_x10_figure(R, region):
     x0 = max((2 * pw + 0.3) / W,
              fig.transFigure.inverted().transform((t.x1, 0))[0] + 0.01)
     R.legend(fig, ncol=1, y=x0, mult=10, fontsize=8.5,
-             baseline_panel=True, side=True, dashed=dashed, ring=True)
+             baseline_panel=True, side=True, dashed=dashed,
+             box_label=("box = around lines added or with MW change\n"
+                        f"at ×10 (> {BOX_MIN_DMW:g} MW)"))
     save(fig, f"{region}_reroute_maps_baseline_x10.png")
 
 
