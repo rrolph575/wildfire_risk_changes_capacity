@@ -47,3 +47,5 @@ outputs/**/*_route_class_costs.csv
 outputs/**/*_cost_risk_penalty_routes_in_region.csv
 outputs/**/*_existing_line_class_shares.csv
 outputs/**/sweep_generation_by_plant.csv
+outputs/**/*_built_routes.csv
+outputs/**/*_route_risk_cost.gpkg
