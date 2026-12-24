@@ -24,9 +24,9 @@ OUTPUTS (outputs/sweep_viz/):
         technologies that never change are listed under the plot.
   * <region>_generation_change_map_x10.png -- net change by plant at x10 over
         the risk classes. The map extent follows the built lines, widened by at
-        most MAX_WIDEN_DEG for changed plants; plants farther out (e.g. TVA's
-        Yum Yum Sol near Sioux City) are listed in a note on the map and still
-        counted in the title totals. Lines for context, colored as on the reroute maps
+        most MAX_WIDEN_DEG for changed plants; plants farther out are listed in
+        a note on the map and still counted in the title totals (none since
+        the Yum Yum Sol location was corrected, see sweep_results.py). Lines for context, colored as on the reroute maps
         (blue and green are used by no technology): blue = built in both
         runs; green = added at x10 (the model's
         response to the wildfire cost penalty; PENALIZED names what it was on:
@@ -69,7 +69,7 @@ from existing_line_upgrade_multipliers import CLASS_ORDER
 from plot_sweep_reroute_maps import STATUS_COLOR, Region, lighten, width
 from plot_sweep_exposure_curve import end_labels, style
 from regional_absolute_risk_maps import CLASS_COLORS, STATES_PATH
-from sweep_results import REGIONS, VIZ_DIR, runs
+from sweep_results import REGIONS, VIZ_DIR, node_coordinates, runs
 
 # what the sweep's penalty was applied to (legend text): the first sweep
 # (outputs/sweep_viz) penalized new lines only, the rerun
@@ -165,8 +165,7 @@ def load_units(region):
         u = pd.concat([g, s])[["name", "tech", "node", "build_mw"]]
         frames.append(u.assign(run=label, mult=m))
         if coords is None:
-            coords = pd.read_csv(os.path.join(path, "node_coordinates.csv")
-                                 ).set_index("node")
+            coords = node_coordinates(path).set_index("node")
     u = pd.concat(frames, ignore_index=True)
     miss = set(u.node) - set(coords.index)
     if miss:

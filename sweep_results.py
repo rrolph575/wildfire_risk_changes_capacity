@@ -74,6 +74,22 @@ BASE_GLOB = {"tva": "nowildfire_*", "socal": "*_nowildfire_dispatch"}
 SHARES = [f"share_{k}" for k in CLASS_ORDER + ["outside"]]
 ROUTE_CRS = 5070  # route_risk_cost.gpkg geometry CRS (checked)
 
+# Bus locations corrected for the figures and the distance-from-load-center
+# calculation. The model inputs place this Yum Yum solar bus in Nebraska; the
+# plant is in western Tennessee (location looked up from public sources,
+# 2026-12-24). The bus is on no upgradable line, so the cost multipliers are
+# not affected. Remove the entry if the model's coordinate is corrected.
+COORD_OVERRIDES = {"0YUM YUM SOL_364059": (-89.2514, 35.2525)}   # lon, lat
+
+
+def node_coordinates(path):
+    """node_coordinates.csv of one run (node, lon, lat), with COORD_OVERRIDES
+    applied."""
+    xy = pd.read_csv(os.path.join(path, "node_coordinates.csv"))
+    for node, (lon, lat) in COORD_OVERRIDES.items():
+        xy.loc[xy.node == node, ["lon", "lat"]] = lon, lat
+    return xy
+
 
 def runs(region):
     """[(label, multiplier, path)], baseline first, then by multiplier."""

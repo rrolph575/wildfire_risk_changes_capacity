@@ -211,8 +211,8 @@ LAND_COLOR = "#fbfaf7"
 # the classes are mapped over. TVA is the span of all 2,042 model buses
 # (node_coordinates.csv in a sweep run: lon -90.16..-81.92, lat 32.43..37.27)
 # padded ~0.25 deg, so every existing line that can be upgraded lies inside the
-# risk coverage. One bus, 0YUM YUM SOL_364059, is listed at lon -96.26,
-# lat 42.34 and is left out as a suspected bad coordinate. Until 2026-12-24 the
+# risk coverage. One bus, 0YUM YUM SOL_364059, is listed in Nebraska in
+# the model inputs and is left out as a bad coordinate. Until 2026-12-24 the
 # TVA coverage box was lon -90.30..-82.55, lat 33.05..37.51 (the span of the 73
 # buses at 230 kV and up in tva_bus_geographic_data.csv, padded ~0.25 deg);
 # that earlier box is now TVA's reference box (see PINNED_CUTOFFS). The north

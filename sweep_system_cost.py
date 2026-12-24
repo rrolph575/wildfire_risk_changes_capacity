@@ -43,7 +43,7 @@ import numpy as np
 import pandas as pd
 
 from existing_line_upgrade_multipliers import OUT_DIR
-from sweep_results import REGIONS, runs
+from sweep_results import REGIONS, node_coordinates, runs
 
 VIZ_DIR = os.environ.get(
     "VIZ_DIR", os.path.join(OUT_DIR, "outputs", "sweep_viz_upgrade_penalty"))
@@ -68,7 +68,7 @@ def haversine_km(lon1, lat1, lon2, lat2):
 def load_center(path):
     """Demand-weighted (annual MWh) lon/lat of the baseline run."""
     ns = summ(path, "nodal_summary.csv")
-    xy = pd.read_csv(os.path.join(path, "node_coordinates.csv"))
+    xy = node_coordinates(path)
     d = ns.merge(xy, on="node")
     w = d.annual_demand_mwh
     assert w.sum() > 0
@@ -145,7 +145,7 @@ def region_tables(region):
     base_path = rs[0][2]
     orig = orig_cost_per_mw(base_path)
     center = load_center(base_path)
-    xy = pd.read_csv(os.path.join(base_path, "node_coordinates.csv"))
+    xy = node_coordinates(base_path)
     print(f"[{region}] {len(rs) - 1} penalty runs; load center "
           f"{center[0]:.2f}, {center[1]:.2f}")
     rc = route_cost_before(region)

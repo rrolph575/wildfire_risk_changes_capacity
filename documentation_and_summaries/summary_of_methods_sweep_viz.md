@@ -161,8 +161,11 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
 - `<region>_generation_change_map_x10.png`: net change by plant at ×10 over
   the risk classes (filled = more built, hollow = less, area ∝ MW). The map
   covers the built lines and is widened for changed plants by at most 2°
-  (`MAX_WIDEN_DEG`); a plant farther out (TVA's Yum Yum Sol near Sioux City)
-  is listed in a note on the map and still counted in the title totals.
+  (`MAX_WIDEN_DEG`); a plant farther out is listed in a note on the map and
+  still counted in the title totals. The model inputs place TVA's Yum Yum Sol
+  bus in Nebraska; the figures and the distance-from-load-center calculation
+  use its real location in western Tennessee (`COORD_OVERRIDES` in
+  `sweep_results.py`).
   Each plant label is placed clear of other labels, plant circles, the size
   key and the note: beside its circle if there is room, otherwise farther
   out with a thin gray leader line. Lines are
