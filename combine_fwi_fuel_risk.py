@@ -42,9 +42,10 @@ THE TWO AXES
     ground but only 1.0% of TVA's; the 0.5 applies to open grassland alone.
 
     Fuel uses TERCILES rather than mirroring the FWI 50/75/90. Fuel is a
-    MODIFIER, not the primary axis: with FWI-style cutoffs it demotes 17,557
-    cells and promotes only 4,114, collapsing `high` from 26% to 9%. Terciles
-    keep it near-symmetric (12,613 promoted / 11,938 demoted).
+    MODIFIER, not the primary axis: with FWI-style cutoffs it demotes 17,573
+    cells and promotes only 4,094, collapsing `high` from 26% to 9%. Terciles
+    keep it near-symmetric (12,574 promoted / 12,039 demoted; TVA
+    reference-box cells).
 
 THE MATRIX -- fuel shifts the fire-weather class by one step, clipped
 

@@ -101,9 +101,13 @@ no delivered cost or multiplier changed.
 
 > **Terciles, not the 50/75/90 used for fire weather.** Fire weather is the
 > primary axis and `high` should be selective. Fuel is a MODIFIER: with
-> FWI-style cutoffs it would demote 17,557 cells and promote only 4,114,
+> FWI-style cutoffs (fuel below its 50th percentile demotes, at or above its
+> 90th promotes) it would demote 17,573 cells and promote only 4,094,
 > collapsing `high` from 26% to 9% — shrinking the map rather than informing
-> it. Terciles keep it near-symmetric (12,613 promoted / 11,938 demoted).
+> it. Terciles keep it near-symmetric (12,574 promoted / 12,039 demoted).
+> Counts are for TVA cells inside the reference box; over the whole coverage
+> box as widened on 2026-12-24 the same test gives 22,139 demoted / 5,302
+> promoted (`high` 31% to 13%) against 14,525 / 17,875 with terciles.
 
 ## Step 3 — combining the two
 
