@@ -49,9 +49,9 @@ VIZ_DIR = os.environ.get(
     "VIZ_DIR", os.path.join(OUT_DIR, "outputs", "sweep_viz_upgrade_penalty"))
 COST_DIR = os.path.join(OUT_DIR, "outputs", "cost_penalty_future_with_fuel")
 NAME = {"tva": "TVA", "socal": "SoCal"}
-BINS_KM = [0, 100, 300, np.inf]
-BIN_LABELS = ["< 100 km", "100-300 km", "> 300 km"]
-BIN_COLORS = ["#2b8cbe", "#fdae61", "#d7191c"]
+BINS_KM = [0, 100, np.inf]
+BIN_LABELS = ["< 100 km", "≥ 100 km"]
+BIN_COLORS = ["#2b8cbe", "#d7191c"]
 
 
 def summ(path, f):
@@ -273,9 +273,9 @@ def draw_cost(a1, region, df):
 def draw_gen(a2, region, df, gdf):
     p = df.iloc[1:]
     g = gdf.iloc[1:]
-    w = 0.25
+    w = 0.35
     for i, (b, c) in enumerate(zip(BIN_LABELS, BIN_COLORS)):
-        a2.bar(g.mult + (i - 1) * w, g[f"d_gen_mw_{b}"], w, color=c,
+        a2.bar(g.mult + (i - 0.5) * w, g[f"d_gen_mw_{b}"], w, color=c,
                label=f"generation {b} from load center")
     a2.plot(p.mult, p.d_new_mw, "k-o", label="new lines (MW)")
     a2.plot(p.mult, p.d_upgrade_mw, "k--s", mfc="white",

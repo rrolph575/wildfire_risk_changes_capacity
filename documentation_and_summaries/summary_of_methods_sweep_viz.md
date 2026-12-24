@@ -190,7 +190,7 @@ Penalty runs = `wfpenalty_high_x<m>_*_wildfire_dispatch`, m = 1.5, 2 … 10.
   (every line built at ×10 at its original and penalized $/MW, plus the
   whole reVRt route cost before the penalty), and
   `<region>_generation_by_distance.csv` (built generation MW by distance from
-  the region's demand-weighted load center: < 100, 100–300, > 300 km).
+  the region's demand-weighted load center: < 100 km and ≥ 100 km).
   Figures: `sweep_system_cost.png` (both regions) and, split for slides,
   `sweep_system_cost_costs.png` and `sweep_generation_by_distance.png`.
   Cost bases are not mixed: objective items are as optimized and
