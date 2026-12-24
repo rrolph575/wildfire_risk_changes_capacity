@@ -83,7 +83,15 @@ def draw(ax, name, r, common, label):
     ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
     ax.set_aspect("equal")
     ax.set_xticks([]); ax.set_yticks([])
-    ax.text(0.97, 0.95, label, transform=ax.transAxes, ha="right", va="top",
+    # Keep the title clear of the reference box: when the box's right edge
+    # runs through the top-right corner (TVA), sit the title just inside it.
+    lx = 0.97
+    if name in ram.REFERENCE_BOXES:
+        fx = (rx1 - x0) / (x1 - x0)
+        fy = (ry1 - y0) / (y1 - y0)
+        if 0.6 < fx < 0.99 and fy > 0.7:
+            lx = fx - 0.025
+    ax.text(lx, 0.95, label, transform=ax.transAxes, ha="right", va="top",
             fontsize=9, fontweight="bold", color="black", zorder=10,
             linespacing=1.15,
             bbox=dict(fc="white", ec="none", alpha=0.8, pad=2))
@@ -113,7 +121,7 @@ def main():
                for s in reversed(ram.CLASS_ORDER)]
     handles.append(Patch(fc=ram.NB_COLOR, ec="none", label="non-burnable"))
     handles.append(Line2D([], [], color="black", lw=1.1, ls=(0, (4, 2)),
-                          label="SoCal cutoff\nreference box"))
+                          label="cutoff\nreference box"))
     fig.legend(handles=handles, loc="center left",
                bbox_to_anchor=(0.0, 0.5), frameon=False, fontsize=9,
                title="Fire-weather\nclass", title_fontproperties={
