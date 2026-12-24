@@ -239,7 +239,7 @@ Such near-zero builds look like solver noise; they are left in, not filtered.
 **Limitation: zero-length upgrades.** Upgrades are drawn straight between
 their buses' coordinates (jpotts's `node_coordinates.csv`), and many buses
 share one point (in TVA, 1,321 of 2,042 buses share a coordinate with another
-bus, up to 22 at one point). So 23% of TVA's and 57% of SoCal's expandable
+bus, up to 22 at one point). So 22% of TVA's and 57% of SoCal's expandable
 lines have zero length; on the maps they are dots. Two consequences:
 
 - They add **0 km** to the exposure curves.
