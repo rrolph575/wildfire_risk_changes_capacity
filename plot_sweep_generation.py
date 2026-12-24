@@ -39,6 +39,9 @@ OUTPUTS (outputs/sweep_viz/):
         built; every drawn plant is labeled with its net change, placed
         clear of other labels, circles and the size key (place_labels; a
         thin gray leader line when the label sits away from its circle).
+        Drawn at its size on the slide (SLIDE_W x SLIDE_H in, 200 dpi,
+        cropped to content; place at 100%): map left, legend column right,
+        size key in the lower corner with fewer plants.
   * sweep_generation_by_tech.csv -- region, run, mult, tech, build_mw,
         delta_mw (vs baseline). Includes storage (power MW).
   * sweep_generation_by_plant.csv -- region, run, mult, tech, plant, lon,
@@ -51,6 +54,7 @@ plot_sweep_reroute_maps.Region for the background and lines):
 
 import os
 import re
+import textwrap
 
 import geopandas as gpd
 import matplotlib
@@ -77,16 +81,22 @@ NET_KM = 2.0
 MIN_MW = 5.0
 MAP_MULT = 10.0
 MAX_WIDEN_DEG = 2.0   # widen the map at most this far beyond the lines for a plant
+# the x10 map is drawn at its size on the slide (placed at 100%, so these
+# font sizes are what the slide shows): map left, legend column right
+SLIDE_W, SLIDE_H = 6.0, 4.3      # inches available left of the bullets
+LEG_W = 2.0                      # legend column width, inches
+M_L, M_B, M_T = 0.38, 0.28, 0.48  # margins: y ticks, x ticks, 2-line title
+MAP_SCALE = 0.6                  # line widths / circle sizes vs the old 6.6 in map
 REGION_LABEL = {"tva": "TVA", "socal": "SoCal"}
 TEXT = "#191919"
 TEXT2 = "#666666"
 
 # fixed color per technology (reference categorical palette, fixed order)
 # Blue and green are reserved for line status (built in both runs / added),
-# shared with plot_sweep_reroute_maps.py, so no technology uses them. Red and
-# magenta are close, but Nuclear/Storage are TVA-only and Gas GT SoCal-only,
-# so they never share a figure. Hydro and Gas CC never change (grey if so).
-TECH_COLOR = {"Storage": "#ee7fac", "Gas CT": "#f47230", "Wind": "#6a4ce2",
+# shared with plot_sweep_reroute_maps.py, so no technology uses them. Storage
+# (both regions) is brown; Nuclear (TVA only) and Gas GT (SoCal only) never
+# share a figure. Hydro and Gas CC never change (grey if so).
+TECH_COLOR = {"Storage": "#8c564b", "Gas CT": "#f47230", "Wind": "#6a4ce2",
               "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Nuclear": "#ec4647"}
 OTHER_COLOR = "#7a7a7a"
 UPGRADE_DASH = (0, (3, 1.5))   # as on the reroute maps
@@ -259,25 +269,36 @@ def change_map(R, p, region):
                                  ).to_crs(4326)
         R.ratio = ((x1 - x0) * np.cos(np.deg2rad((y0 + y1) / 2)) / (y1 - y0))
 
-    fig, ax = plt.subplots(figsize=(max(7, 6.6 * R.ratio), 6.6))
+    ratio = ((x1 - x0) * np.cos(np.deg2rad((y0 + y1) / 2)) / (y1 - y0))
+    mh = SLIDE_H - M_B - M_T
+    mw = mh * ratio
+    if mw > SLIDE_W - M_L - LEG_W - 0.1:   # wide map: width-limited
+        mw = SLIDE_W - M_L - LEG_W - 0.1
+        mh = mw / ratio
+    # full slide height either way: the map sits at the top, the legend
+    # column runs the full height (a width-limited map leaves room below it)
+    W, H = M_L + mw + 0.1 + LEG_W, SLIDE_H
+    fig = plt.figure(figsize=(W, H))
+    ax = fig.add_axes((M_L / W, (H - M_T - mh) / H, mw / W, mh / H))
     R.draw(ax, run)                         # background (lines redrawn below)
     for art in list(ax.lines):
         art.remove()
-    for n, (st, mw) in R.changes(run).items():
+    for n, (st, mw_) in R.changes(run).items():
         x, y = R.geoms[n]
         c = STATUS_COLOR[st]
         ls = "-" if R.kind[n] == "new" else UPGRADE_DASH
         z = {"kept": 5, "dropped": 6, "added": 7}[st]
         if len(x) == 2 and x[0] == x[1] and y[0] == y[1]:
-            ax.plot(x[:1], y[:1], "o", ms=max(3, 2 * width(mw, R.mw_max)),
+            ax.plot(x[:1], y[:1], "o",
+                    ms=max(2.5, 2 * MAP_SCALE * width(mw_, R.mw_max)),
                     mfc="white" if st == "dropped" else c, mec=c, mew=1,
                     zorder=z)
             continue
-        ax.plot(x, y, color=c, lw=width(mw, R.mw_max), ls=ls,
+        ax.plot(x, y, color=c, lw=MAP_SCALE * width(mw_, R.mw_max), ls=ls,
                 solid_capstyle="round", dash_capstyle="butt", zorder=z)
-    ax.set_title("")
+    ax.set_title("", loc="left")            # Region.draw's run title
     smax = max(d.delta_mw.abs().max(), 1.0)
-    area = lambda mw: 30 + 900 * abs(mw) / smax
+    area = lambda mw: MAP_SCALE ** 2 * (30 + 900 * abs(mw) / smax)
     labels = []                    # placed after the legends, see below
     for r in d.sort_values("delta_mw", key=abs, ascending=False).itertuples():
         c = color(r.tech)
@@ -286,23 +307,17 @@ def change_map(R, p, region):
                        lw=0.8, zorder=10)
         else:
             ax.scatter(r.lon, r.lat, s=area(r.delta_mw), fc="none", ec=c,
-                       lw=2.2, zorder=10)
+                       lw=1.6, zorder=10)
         labels.append((f"{r.plant} {r.delta_mw:+,.0f}", r.lon, r.lat,
                        np.sqrt(area(r.delta_mw)) / 2))   # radius, points
-    if len(far):
-        ax.text(0.99, 0.99, "Not on map (far outside the region):\n" + "\n".join(
-                    f"{r.plant} {r.delta_mw:+,.0f} MW ({r.tech}, "
-                    f"{r.lon:.1f}, {r.lat:.1f})" for r in far.itertuples())
-                + "\nincluded in the totals above",
-                transform=ax.transAxes, ha="right", va="top", fontsize=7.5,
-                color=TEXT, zorder=12,
-                bbox=dict(fc="white", ec="0.8", alpha=0.9, pad=3))
     gain = d_all[d_all.delta_mw > 0].delta_mw.sum()
     loss = d_all[d_all.delta_mw < 0].delta_mw.sum()
-    ax.set_title(f"{REGION_LABEL[region]}: change in built generation by plant "
-                 f"at ×{MAP_MULT:g} vs no-penalty baseline   "
-                 f"(+{gain:,.0f} / {loss:,.0f} MW)", fontsize=11, color=TEXT,
-                 loc="left")
+    fig.text(0.04 / W, 1 - 0.06 / H,
+             f"{REGION_LABEL[region]}: change in built generation by plant "
+             f"at ×{MAP_MULT:g}\nvs no-penalty baseline   "
+             f"(+{gain:,.0f} / {loss:,.0f} MW)", fontsize=9.5, color=TEXT,
+             ha="left", va="top")
+    ax.tick_params(labelsize=8, colors=TEXT2, pad=2)
 
     techs = list(dict.fromkeys(d.sort_values("tech").tech))
     h = [Line2D([], [], marker="o", ls="", ms=8, mfc=color(t), mec="white",
@@ -328,21 +343,55 @@ def change_map(R, p, region):
                           "point; hollow = dropped"))
     h += [Patch(fc=lighten(CLASS_COLORS[k]), ec="0.6", lw=0.4,
                 label=f"{k} risk") for k in CLASS_ORDER]
-    fig.legend(handles=h, loc="lower center", ncol=4, fontsize=7.5,
-               frameon=False, bbox_to_anchor=(0.5, -0.10), labelcolor=TEXT,
-               title=(f"color = technology · filled = more, hollow = less "
-                      f"· area ~ MW · units within {NET_KM:g} km netted into "
-                      f"one plant · changes < {MIN_MW:g} MW not drawn"),
-               title_fontproperties={"size": 8})
+    for art in h:                        # wrap to the legend column
+        art.set_label(textwrap.fill(art.get_label(), 30))
+    leg_title = textwrap.fill(
+        f"color = technology · filled = more, hollow = less · area ~ MW · "
+        f"units within {NET_KM:g} km netted into one plant · changes < "
+        f"{MIN_MW:g} MW not drawn", 36)
+    x_leg = (M_L + mw + 0.1) / W
+    fig.legend(handles=h, loc="upper left", ncol=1, fontsize=7,
+               frameon=False,
+               bbox_to_anchor=(x_leg, 1 - M_T / H),
+               borderaxespad=0, borderpad=0, labelspacing=0.3,
+               handlelength=1.6, handletextpad=0.5, labelcolor=TEXT,
+               title=leg_title, title_fontproperties={"size": 7},
+               alignment="left")
+    if len(far):
+        ax.text(0.99, 0.99, "Not on map (far outside the region):\n"
+                 + "\n".join(f"{r.plant} {r.delta_mw:+,.0f} MW ({r.tech}, "
+                             f"{r.lon:.1f}, {r.lat:.1f})"
+                             for r in far.itertuples())
+                 + "\nincluded in the totals above",
+                 transform=ax.transAxes, ha="right", va="top", fontsize=7,
+                 color=TEXT, zorder=12,
+                 bbox=dict(fc="white", ec="0.8", alpha=0.9, pad=2))
     key = [Line2D([], [], marker="o", ls="", mfc="none", mec=TEXT2,
                   ms=np.sqrt(area(mw)), label=f"{mw:,.0f} MW")
-           for mw in (smax / 4, smax)]
-    ax.legend(handles=key, loc="lower left", fontsize=7.5, labelcolor=TEXT,
-              title="size", title_fontsize=7.5, borderpad=1.0,
-              labelspacing=1.6, handletextpad=1.4, framealpha=0.85,
+           for mw in size_key_mw(smax)]
+    # size key in the lower corner with the fewest plants near it
+    fx = (d.lon - x0) / (x1 - x0)
+    fy = (d.lat - y0) / (y1 - y0)
+    crowd = {"lower left": ((fx < 0.35) & (fy < 0.35)).sum(),
+             "lower right": ((fx > 0.65) & (fy < 0.35)).sum()}
+    ax.legend(handles=key, loc=min(crowd, key=crowd.get), fontsize=7, labelcolor=TEXT,
+              title="size", title_fontsize=7, borderpad=0.6,
+              labelspacing=1.0, handletextpad=1.0, framealpha=0.85,
               edgecolor="0.8")
     place_labels(ax, labels)
     return fig
+
+
+NICE_MW = (10, 20, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000)
+
+
+def size_key_mw(smax):
+    """Two round MW values for the size key: the largest round value not
+    above the biggest change, and the largest round value not above a
+    third and a half of that (SoCal 311 -> 75, 300; TVA 89 -> 20, 75)."""
+    big = max([v for v in NICE_MW if v <= smax] or [NICE_MW[0]])
+    small = max([v for v in NICE_MW if v <= big / 3.5] or [NICE_MW[0] / 2])
+    return small, big
 
 
 def place_labels(ax, labels):
@@ -374,7 +423,7 @@ def place_labels(ax, labels):
             text, (x, y), xytext=(ux * d, uy * d), textcoords="offset points",
             ha="left" if ux > 0 else "right",
             va="center" if abs(uy) < 1 else ("bottom" if uy > 0 else "top"),
-            fontsize=7.5, color=TEXT, zorder=11,
+            fontsize=7, color=TEXT, zorder=11,
             bbox=dict(fc="white", ec="none", alpha=0.75, pad=1),
             arrowprops=None if not leader else dict(
                 arrowstyle="-", color=TEXT2, lw=0.6, shrinkA=0,
@@ -404,8 +453,11 @@ def place_labels(ax, labels):
         taken.append(placed)
 
 
-def save(fig, name):
-    fig.savefig(os.path.join(VIZ_DIR, name), dpi=150, bbox_inches="tight",
+def save(fig, name, exact=False):
+    """exact=True: slide-size figure, 200 dpi, cropped to its content (the
+    inches stay true, so it goes on the slide at 100%)."""
+    fig.savefig(os.path.join(VIZ_DIR, name), dpi=200 if exact else 150,
+                bbox_inches="tight", pad_inches=0.03 if exact else 0.1,
                 facecolor="white")
     plt.close(fig)
     print(f"   saved {name}")
@@ -426,7 +478,7 @@ def main():
               f"{p.pid.nunique()} plants change > 1 MW")
         save(change_figure(t, region), f"{region}_generation_change.png")
         save(change_map(Region(region), p, region),
-             f"{region}_generation_change_map_x{MAP_MULT:g}.png")
+             f"{region}_generation_change_map_x{MAP_MULT:g}.png", exact=True)
 
     cols = ["region", "run", "mult", "tech", "build_mw", "delta_mw"]
     pd.concat(tech_rows)[cols].round(3).to_csv(

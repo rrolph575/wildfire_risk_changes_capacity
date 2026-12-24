@@ -25,6 +25,11 @@ land (count, new and upgrade). Each panel has its own y-axis.
 
 OUTPUTS (outputs/sweep_viz/):
   * sweep_exposure_curve.png
+  * sweep_exposure_curve_slide.png -- the same panels drawn at slide size
+        (SLIDE_W x SLIDE_H in, 200 dpi; place at 100%): one title per
+        column, region label at the left of each row, one shared legend
+        (risk classes, line kinds) instead of end labels, no y-axis labels
+        (the column title gives the unit).
   * sweep_exposure_by_class.csv -- one row per region x run x kind: n_lines,
         n_touch_high, mw, km, km_<class>, mwkm_<class> (class = none, low,
         medium, high, outside).
@@ -51,6 +56,7 @@ KIND_LABEL = {"new": "new lines", "upgrade": "upgrades"}
 LINE_COLOR = dict(CLASS_COLORS, none="#9a9a9a", outside="#c8c8c8")
 TEXT = "#191919"
 TEXT2 = "#666666"
+SLIDE_W, SLIDE_H = 9.2, 3.2        # inches on the slide (slide 20)
 
 
 def table(region):
@@ -166,8 +172,78 @@ def main():
              "lost to fire).   x-axis: base = no penalty; the unlabeled "
              "tick is ×1.5.",
              fontsize=9, color=TEXT2, va="bottom")
+    slide_figure(tabs)
     out = os.path.join(VIZ_DIR, "sweep_exposure_curve.png")
     fig.savefig(out, dpi=150, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    print(f"saved {os.path.basename(out)}")
+
+
+def slide_figure(tabs):
+    """The exposure panels at slide size: columns titled once, rows
+    labeled by region on the left, one legend at the bottom."""
+    from matplotlib.lines import Line2D
+    fig, axes = plt.subplots(len(tabs), 5, figsize=(SLIDE_W, SLIDE_H),
+                             squeeze=False, sharex=True)
+    titles = ["New lines: km", "New lines: GW-km", "Upgrades: km",
+              "Upgrades: GW-km", "Lines crossing\nhigh-risk land"]
+    panels = [(kind, m) for kind in ("new", "upgrade")
+              for m in ("km", "gwkm")]
+    shown = set()
+    for r, (row, t) in enumerate(zip(axes, tabs)):
+        region = t.region.iloc[0]
+        for ax, (kind, measure) in zip(row[:4], panels):
+            d = t[t.kind == kind]
+            for k in CLASSES:
+                y = (d[f"km_{k}"] if measure == "km"
+                     else d[f"mwkm_{k}"] / 1000)
+                if k == "outside" and y.max() < (0.5 if measure == "km"
+                                                 else 0.05):
+                    continue
+                shown.add(k)
+                ax.plot(d.mult, y, color=LINE_COLOR[k], lw=1.5,
+                        marker="o", ms=2.5, ls=":" if k == "outside" else "-")
+        ax = row[4]
+        for kind in ("new", "upgrade"):
+            d = t[t.kind == kind]
+            ax.plot(d.mult, d.n_touch_high, color=KIND_COLOR[kind], lw=1.5,
+                    marker="o", ms=2.5, drawstyle="steps-mid")
+        ax.yaxis.get_major_locator().set_params(integer=True)
+        for c, ax in enumerate(row):
+            style(ax)
+            ax.tick_params(labelsize=7, pad=1.5, length=2.5)
+            if r == 0:
+                ax.set_title(titles[c], fontsize=9.5, color=TEXT,
+                             fontweight="bold", loc="left")
+        row[0].annotate(REGION_LABEL[region], (0, 0.5),
+                        xytext=(-30, 0), xycoords="axes fraction",
+                        textcoords="offset points", rotation=90,
+                        ha="right", va="center", fontsize=11,
+                        fontweight="bold", color=TEXT)
+    xmax = max(t.mult.max() for t in tabs)
+    ticks = [1, 4, 7, 10]               # "base" and "×2" would collide
+    for ax in axes[-1]:
+        ax.set_xticks(ticks)
+        ax.set_xticklabels(["base"] + [f"×{m}" for m in ticks[1:]])
+    for ax in axes.flat:
+        ax.set_xlim(0.6, xmax + 0.4)
+    h = [Line2D([], [], color=LINE_COLOR[k], lw=1.8,
+                ls=":" if k == "outside" else "-",
+                label=("outside risk grid" if k == "outside"
+                       else f"{k} risk"))
+         for k in CLASSES if k in shown]
+    h += [Line2D([], [], color=KIND_COLOR[k], lw=1.8,
+                 label=f"{KIND_LABEL[k]} (last column)")
+          for k in ("new", "upgrade")]
+    fig.legend(handles=h, loc="lower center", ncol=len(h), fontsize=7.5,
+               frameon=False, bbox_to_anchor=(0.53, 0.0),
+               handlelength=1.8, columnspacing=1.2, labelcolor=TEXT)
+    fig.text(0.53, 0.075, "wildfire penalty multiplier (base = no penalty)",
+             ha="center", fontsize=7.5, color=TEXT)
+    fig.subplots_adjust(left=0.075, right=0.995, top=0.85, bottom=0.2,
+                        wspace=0.32, hspace=0.22)
+    out = os.path.join(VIZ_DIR, "sweep_exposure_curve_slide.png")
+    fig.savefig(out, dpi=200, facecolor="white")
     plt.close(fig)
     print(f"saved {os.path.basename(out)}")
 
