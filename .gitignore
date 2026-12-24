@@ -38,3 +38,12 @@ outputs/risk_future_delta/
 # socal_route_risk_cost.gpkg (477 MB) exceeds its 100 MB limit. They stay on
 # disk for GIS use. Input GeoPackages under data/ are still tracked.
 outputs/**/*.gpkg
+
+# Files that pair bus / substation / plant names with coordinates. Untracked
+# 2026-12-24 as a precaution (kept on disk; hand off by path).
+tva_bus_geographic_data*.csv
+outputs/**/*_route_endpoint_costs*.csv
+outputs/**/*_route_class_costs.csv
+outputs/**/*_cost_risk_penalty_routes_in_region.csv
+outputs/**/*_existing_line_class_shares.csv
+outputs/**/sweep_generation_by_plant.csv
