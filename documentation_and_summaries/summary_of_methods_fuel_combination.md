@@ -37,8 +37,9 @@ family. The fractions sum to exactly 1.0 per cell.
     TU  timber-understory                       93 agriculture, 98 water,
         161-165                                 99 barren
 
-Mean composition over TVA: **TL 53.1%, GR 17.8%, non-burnable 21.4%**
-(agriculture 10.8, urban 8.1, water 2.5), TU 4.2%, SH 2.6%, GS 0.9%, SB ~0%.
+Mean composition over TVA (the coverage box as widened on 2026-12-24, 59,783
+cells): **TL 54.1%, GR 17.0%, non-burnable 19.6%** (agriculture 9.5, urban 7.8,
+water 2.3), TU 4.4%, SH 3.5%, GS 1.3%, SB ~0%.
 
 **LANDFIRE also replaces WHP** for identifying non-burnable ground, with a
 reason attached rather than an undifferentiated 0. Its coastline agrees with
@@ -128,7 +129,8 @@ in this scale means "below the region's median cell", not "safe", and 7,080
 TVA cells — 16% of the region — sit in that combination.
 
 **Non-burnable gate**, applied last and overriding: `frac_burnable < 0.10`
-forces `none`. This catches **1,164 cells** (reservoirs, dense urban) and is
+forces `none`. This catches **1,417 TVA cells** (reservoirs, dense urban; 1,164
+of them inside the reference box) and is
 what stops the cost penalty charging a wildfire multiplier on open water.
 
 Built by `combine_fwi_fuel_risk.py` (~45 s per region). `REGION` is
@@ -145,7 +147,10 @@ Class shares over land cells:
 | medium | 17.8% | 24.8% | 16.6% | 14.0% |
 | **high** | **26.0%** | **17.9%** | **14.7%** | **17.7%** |
 
-TVA: **12,575 promoted, 12,039 demoted, 19,111 unchanged** — 56% of cells move.
+TVA, cells inside the reference box (as in the table): **12,574 promoted,
+12,039 demoted, 19,112 unchanged** — 56% of cells move. Over the whole coverage
+box as widened on 2026-12-24 (59,783 cells): 17,875 promoted, 14,525 demoted,
+27,383 unchanged — 54% move.
 SoCal: **5,262 promoted, 3,418 demoted, 10,727 unchanged** — 45% move.
 
 > **The two regions use fuel in opposite directions.** In TVA fuel is
