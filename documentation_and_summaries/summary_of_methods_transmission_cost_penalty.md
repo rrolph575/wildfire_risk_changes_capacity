@@ -102,7 +102,7 @@ different things:
 | File | Size | What it is |
 |---|---|---|
 | `tva_cost_risk_penalty_90m.tif` | 29 MB | adjusted 90 m cost surface — **the routing input** |
-| `tva_cost_risk_penalty_cells.gpkg` | 12 MB | 43,725 risk cells with before/after cost, for QGIS |
+| `tva_cost_risk_penalty_cells.gpkg` | 16 MB | 59,783 risk cells with before/after cost, for QGIS |
 | `tva_cost_risk_penalty_routes_in_region.csv` | 225 KB | routes with both endpoints in region |
 
 The raster is 8,268 × 6,296 at 90 m (52.1 M cells), EPSG:5070, float32, aligned

@@ -20,7 +20,7 @@ PROTOTYPE: classify cells by how much fire weather WORSENS, not how severe it is
 
 The existing products class each cell by its p98 FWI *level*. Validation against
 MTBS showed that level is ANTI-predictive of where fires actually burn (lift
-0.25x TVA / 0.42x SoCal) -- see summary_of_validation_against_observed_fires.md.
+0.24x TVA / 0.42x SoCal) -- see summary_of_validation_against_observed_fires.md.
 
 But the *change* in that same field is PREDICTIVE (1.81x / 1.36x), and the
 change is also literally the research question: how does climate change alter

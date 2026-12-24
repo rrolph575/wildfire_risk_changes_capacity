@@ -14,10 +14,19 @@ management decision, not risk, and is concentrated on federal land.
 
 | region | wildfires | years | acres | cells overlapping |
 |---|---|---|---|---|
-| TVA | 419 | 1985-2025 | 780,719 | 1,657 of 43,725 (3.8%) |
+| TVA | 526 | 1985-2025 | 966,872 | 2,020 of 59,783 (3.4%) |
 | SoCal | 631 | 1984-2025 | 6,687,022 | 4,466 of 19,407 (23.0%) |
 
 Committed as `data/fire_perimeters/{tva,socal}_mtbs_wildfires.gpkg`.
+
+> **Updated 2026-12-24 for the wider TVA coverage box.** The TVA fire file was
+> re-extracted as every MTBS wildfire whose bounding box touches the bounds of
+> the TVA risk cells (526 fires; the earlier file held 419 for the old box).
+> The TVA numbers below marked with no note are recomputed on the wider box.
+> On the old box they were: fire weather only 0.25x, current 0.86x,
+> `fuel_index` alone 1.87x, with 1,657 of 43,725 cells burned. The conclusions
+> are unchanged. Rows marked *(old box)* come from the declined change-based
+> prototype or a one-off calculation and were not rerun.
 
 > An earlier attempt used the NIFC Interagency Fire Perimeter History (2,245
 > records in the TVA box). **That dataset cannot answer this question** — it is
@@ -32,15 +41,15 @@ marks it as *safer* than average.
 
 | scheme | TVA | SoCal |
 |---|---|---|
-| fire weather only | **0.25x** | **0.42x** |
-| current (FWI base, fuel shifts +/-1) | 0.86x | 0.99x |
-| inverted (fuel base, FWI shifts +/-1) | 1.27x | 1.44x |
-| **fuel_index alone** | **1.87x** | **1.83x** |
+| fire weather only | **0.24x** | **0.42x** |
+| current (FWI base, fuel shifts +/-1) | 0.76x | 0.99x |
+| inverted (fuel base, FWI shifts +/-1) | 1.27x *(old box)* | 1.44x |
+| **fuel_index alone** | **1.84x** | **1.83x** |
 
 In both regions the FWI layer is **anti-predictive** of where fires burn, the
 current combination has close to no skill, and `fuel_index` alone is the best
-available predictor. In TVA, 87% of cells that burned are classed `none` by
-historical fire weather, against 50% of all cells.
+available predictor. In TVA, 86% of cells that burned are classed `none` by
+historical fire weather, against 45% of all cells.
 
 Geographically: 84% of TVA wildfires and 91% of burned acres are in the eastern
 half, while the risk map concentrates on the west.
@@ -77,10 +86,10 @@ predictor turned out to be:
 
 | predictor | TVA | SoCal |
 |---|---|---|
-| **"low historical FWI" alone** | **2.57x** | **1.80x** |
-| FWI change, relative | 2.19x | 1.61x |
-| FWI change, absolute | 1.82x | 1.27x |
-| fuel_index alone | 1.87x | 1.83x |
+| **"low historical FWI" alone** | **2.57x** *(old box)* | **1.80x** |
+| FWI change, relative | 2.19x *(old box)* | 1.61x |
+| FWI change, absolute | 1.82x *(old box)* | 1.27x |
+| fuel_index alone | 1.84x | 1.83x |
 
 Low fire-weather index obviously does not *cause* fire. It is a **land-cover
 proxy**: high FWI marks dry farmland and desert with nothing to burn, low FWI
@@ -96,7 +105,7 @@ be separated from land cover and **should not be quoted as "predicts fire
 better"**.
 
 `fuel_index` is the exception: it measures vegetation directly rather than
-inheriting it through a correlation, so its 1.87x/1.83x is the one figure here
+inheriting it through a correlation, so its 1.84x/1.83x is the one figure here
 that means what it appears to mean.
 
 ## Decision

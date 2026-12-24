@@ -82,10 +82,10 @@ into the same workflow as long as the routing AOI is inside these bounds.
 For inspection and mapping in QGIS. **Not a routing input** — it is aggregated
 to the ~2.8 km risk grid, far coarser than routing needs.
 
-- **Layer:** `risk_cost` · **Rows:** 43,725 · **CRS:** EPSG:5070
+- **Layer:** `risk_cost` · **Rows:** 59,783 · **CRS:** EPSG:5070
 - **Geometry:** polygon, one per risk cell (~2.8 km square, reprojected from the
   0.0281° lat/lon grid — so they are slightly non-square here)
-- **File size:** 12 MB
+- **File size:** 16 MB
 
 | field | type | meaning |
 |---|---|---|

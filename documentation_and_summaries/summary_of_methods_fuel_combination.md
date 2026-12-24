@@ -80,6 +80,12 @@ Classed at **terciles within the region** — the 33rd and 67th percentile cell:
 | medium | 0.637 – 0.854 | 0.408 – 0.809 |
 | high | ≥ 0.854 | ≥ 0.809 |
 
+Widening the TVA coverage box on 2026-12-24 slightly changed the fuel fractions
+of 436 cells on the old box edge (by less than 0.7 percentage points), which
+moved the upper TVA tercile from 0.85417 to 0.85416 and changed the combined
+class of 5 cells. No candidate route or existing line crosses those cells, so
+no delivered cost or multiplier changed.
+
 > **The same index, but grass classes differently by region — deliberately.**
 > A pure grass cell scores 0.50 in both regions, but lands **low in TVA** and
 > **medium in SoCal**, because the terciles are region-relative. That is the

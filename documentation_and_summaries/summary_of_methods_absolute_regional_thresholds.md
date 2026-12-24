@@ -68,7 +68,10 @@ lines below 230 kV are now penalized as well, and those lines reach further
 east (NE Tennessee and western North Carolina) and south (Mississippi and
 Alabama) than the 230 kV-and-up footprint. Before the expansion, 126 of 1,915
 upgradable lines (898 km, 4.3% of line length) ran partly or wholly outside
-the risk coverage and received no penalty.
+the risk coverage and received no penalty. The fire-weather classes of the
+reference-box cells did not change; 5 of them changed combined class through a
+tiny shift in the fuel tercile (see `summary_of_methods_fuel_combination.md`,
+Step 2).
 
 Re-deriving the cutoffs on the larger box would re-rank every cell, so a cell
 in the middle of TVA could change class only because mountains were added at

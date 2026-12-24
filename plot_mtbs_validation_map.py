@@ -16,8 +16,8 @@ is significant fires, not all ignitions.
 
 Read the panels together: in (a) the burned perimeters sit mostly on pale
 `none` ground, in (b) they sit on dark high-fuel ground. That contrast IS the
-finding -- fire weather marks burned ground as safer than average (lift 0.25x
-TVA, 0.42x SoCal) while fuel marks it as riskier (1.87x / 1.83x).
+finding -- fire weather marks burned ground as safer than average (lift 0.24x
+TVA, 0.42x SoCal) while fuel marks it as riskier (1.84x / 1.83x).
 
 Run in the `rev` conda env (~20 s, no batch job needed):
     conda activate rev
