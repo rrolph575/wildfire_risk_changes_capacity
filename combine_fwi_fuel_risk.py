@@ -133,8 +133,12 @@ def build():
     d["fuel_index"] = (d.frac_SH + d.frac_GS + d.frac_TU + d.frac_TL
                        + GRASS_WEIGHT * d.frac_GR)
     # Fuel terciles come from the cells inside the region's REFERENCE BOX when
-    # it has one (SoCal), not from the whole region. This matches the
-    # fire-weather cutoffs, which SoCal pins to the same box. The SoCal box was
+    # it has one (SoCal and TVA), not from the whole region. This matches the
+    # fire-weather cutoffs, which both regions pin to the same box. TVA's
+    # coverage was widened on 2026-12-24 to all model buses; its reference box
+    # is the 230 kV-and-up footprint it had before. TVA's values before that
+    # expansion were 0.6365 / 0.8542 (43,725 cells); the same cells should
+    # reproduce them. The SoCal box was
     # expanded on 2026-11-04 to cover the routing extent; taking terciles over
     # the bigger box would let the added desert drag the cutoffs down and push
     # original-box cells up a fuel class purely because of where the box edge

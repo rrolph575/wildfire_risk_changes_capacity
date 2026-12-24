@@ -46,28 +46,46 @@ is the very threshold the first approach counted exceedances against.
 > below are over **space** across cells (which cells) and are only used to pick the
 > cutoff numbers. They do not interact.
 
-## The two regions
+## The two regions: reference box and coverage box
 
-Both regions use the same lat/lon boxes as the first approach. Recorded here
-because the boxes are load-bearing for this method too — the cutoffs are derived
-from whatever cells fall inside them, so changing a box changes the thresholds.
+Each region has two boxes. The **reference box** sets the cutoffs: the
+50th/75th/90th-percentile cells inside it define none/low/medium/high. The
+**coverage box** is the ground the classes are mapped over. The cutoffs are set
+once on the reference box and held fixed; coverage is extended as the model
+needs it.
 
-**TVA coverage area** — the box comes from the bus lat/lon span in
-`tva_bus_geographic_data.csv` (latitude 33.298 → 37.260, longitude −90.049 →
-−82.808), padded by ~0.25° so edge buses aren't clipped:
+| | Reference box (sets the cutoffs) | Based on | Coverage box (classes are mapped here) | Based on |
+|---|---|---|---|---|
+| TVA | lon −90.30..−82.55, lat 33.05..37.51 | Span of the 73 buses at 230 kV and up, plus ~0.25° | lon −90.45..−81.65, lat 32.15..37.51 | Span of all 2,042 model buses, plus ~0.25° |
+| SoCal | lon −121..−114, lat 32.5..35.5 | Hand-picked standard Southern California extent | lon −123..−106.5, lat 31..42.5 | Extent of the routed lines, plus ~0.5° |
 
-- `xlim = (-90.30, -82.55)`, `ylim = (33.05, 37.51)`
+**Why TVA's cutoffs stay on the 230 kV-and-up footprint.** The reference box is
+the footprint of the 230 kV-and-up system, which is where new candidate lines
+can be built. The cutoffs are therefore calibrated on the ground where the
+new-line decisions are made. Until 2026-12-24 the coverage box was the same as
+the reference box. It was expanded on that date because upgrades of existing
+lines below 230 kV are now penalized as well, and those lines reach further
+east (NE Tennessee and western North Carolina) and south (Mississippi and
+Alabama) than the 230 kV-and-up footprint. Before the expansion, 126 of 1,915
+upgradable lines (898 km, 4.3% of line length) ran partly or wholly outside
+the risk coverage and received no penalty.
 
-**Southern California** — a standard SoCal extent covering San Diego / LA /
-Inland Empire / southern Central Valley:
+Re-deriving the cutoffs on the larger box would re-rank every cell, so a cell
+in the middle of TVA could change class only because mountains were added at
+the edge. Holding the cutoffs fixed keeps every reference-box cell's class
+unchanged and measures the added ground against the same yardstick. It is also
+how the future product already works: future days are counted above these same
+fixed FWI values.
 
-- `xlim = (-121.0, -114.0)`, `ylim = (32.5, 35.5)`
+**What this changes in the numbers.** The 50/25/15/10 split of cells is exact
+only inside each reference box. Across the whole coverage box the shares are
+whatever the fixed cutoffs give. On every map the reference box is drawn as a
+dashed outline.
 
-*This standard box was adopted because the originally supplied coordinates were
-unusable: the upper-left and lower-right corners were identical —
-`(36.091326, -122.19206)` — giving a zero-area box, and that point sits on the
-**central** California coast near Monterey, not in Southern California. The
-standard extent was confirmed as the replacement.*
+*SoCal's reference box was adopted because the originally supplied coordinates
+were unusable: the upper-left and lower-right corners were identical,
+`(36.091326, -122.19206)`, giving a zero-area box on the central California
+coast near Monterey. The standard extent was confirmed as the replacement.*
 
 ## Land mask (this matters — it moved the numbers)
 
@@ -84,7 +102,8 @@ anything. Effect:
 | including ocean | FWI 83.5 | 26,643 |
 | **land only (used)** | **FWI 98.7** | **19,407** |
 
-TVA is entirely inland, so its numbers are unchanged (43,725 cells).
+TVA is entirely inland, so its numbers are unchanged (43,725 cells in the
+reference box).
 
 ## The thresholds
 
@@ -96,7 +115,7 @@ national cutoff would leave TVA with zero medium and zero high cells.
 Cutoffs are read off the **50th / 75th / 90th percentile of hist-p98 among that
 region's own land cells**, then applied as plain absolute FWI cutoffs:
 
-| class | spatial percentile threshold | SoCal 98th percentile historical FWI | TVA 98th percentile historical FWI | share of land cells |
+| class | spatial percentile threshold | SoCal 98th percentile historical FWI | TVA 98th percentile historical FWI | share of land cells in the reference box |
 |---|---|---|---|---|
 | none | below 50th | < 98.7 | < 35.1 | 50% |
 | low | 50th–75th | 98.7 – 111.8 | 35.1 – 38.8 | 25% |

@@ -157,8 +157,32 @@ FIXED_CUTOFFS = None
 # to the ranking. Pinning keeps every original-box cell's class unchanged and
 # applies the same yardstick to the added ground. The cost: SoCal is no longer
 # a 50/25/15/10 split -- the whole new box comes out ~73/18/6/3.
+#
+# TVA has TWO boxes, and only one of them changed on 2026-12-24.
+#
+#   1. The REFERENCE box (lon -90.30..-82.55, lat 33.05..37.51) sets the
+#      cutoffs. It is the footprint of the 230 kV-and-up system: the span of
+#      the 73 buses at 230 kV and above, padded ~0.25 deg. It is where new
+#      candidate lines can be built, so the yardstick is calibrated on the
+#      ground where the new-line decisions are made. THIS BOX DID NOT CHANGE.
+#      It is listed in REFERENCE_BOXES below and drawn dashed on the maps.
+#
+#   2. The COVERAGE box (lon -90.45..-81.65, lat 32.15..37.51) is the ground
+#      the classes are mapped over. It is listed in REGIONS below. Until
+#      2026-12-24 it was identical to the reference box. On that date it was
+#      widened to the span of all 2,042 model buses, because upgrades of
+#      existing lines below 230 kV are now penalized too, and those lines
+#      reach further east and south than the 230 kV-and-up footprint.
+#
+# The cutoffs below are pinned to the values derived from box 1. Every cell
+# inside box 1 therefore keeps the class it had before, and the ground added
+# in box 2 is measured against the same yardstick instead of being re-ranked.
+# The values are full precision, as stored in cut_* of the historical gpkg, so
+# no cell sitting exactly on a cutoff can change class.
 PINNED_CUTOFFS = {
     "socal": {"low": 98.709900, "medium": 111.765953, "high": 125.249133},
+    "tva":   {"low": 35.134498596191406, "medium": 38.78022766113281,
+              "high": 40.775414276123044},
 }
 
 # The lat/lon box each pinned region's cutoffs were derived from, drawn as a
@@ -166,6 +190,7 @@ PINNED_CUTOFFS = {
 # 90th-percentile hist-p98 FWI of the land cells inside it.
 REFERENCE_BOXES = {
     "socal": {"xlim": (-121.0, -114.0), "ylim": (32.5, 35.5)},
+    "tva":   {"xlim": (-90.30, -82.55), "ylim": (33.05, 37.51)},
 }
 
 CLASS_ORDER = ["none", "low", "medium", "high"]
@@ -182,8 +207,17 @@ NB_COLOR = "#6b8fb5"                 # non-burnable underlay (matches sibling)
 OCEAN_COLOR = "#dbe7f0"
 LAND_COLOR = "#fbfaf7"
 
-# Region extents (lon/lat, EPSG:4326). TVA is the bus span from
-# tva_bus_geographic_data.csv padded ~0.25 deg. SoCal is the full extent of the
+# Region extents (lon/lat, EPSG:4326). These are the COVERAGE boxes: the ground
+# the classes are mapped over. TVA is the span of all 2,042 model buses
+# (node_coordinates.csv in a sweep run: lon -90.16..-81.92, lat 32.43..37.27)
+# padded ~0.25 deg, so every existing line that can be upgraded lies inside the
+# risk coverage. One bus, 0YUM YUM SOL_364059, is listed at lon -96.26,
+# lat 42.34 and is left out as a suspected bad coordinate. Until 2026-12-24 the
+# TVA coverage box was lon -90.30..-82.55, lat 33.05..37.51 (the span of the 73
+# buses at 230 kV and up in tva_bus_geographic_data.csv, padded ~0.25 deg);
+# that earlier box is now TVA's reference box (see PINNED_CUTOFFS). The north
+# edge is unchanged: it already clears the northernmost bus by 0.24 deg.
+# SoCal is the full extent of the
 # routed lines in sienna_transmission/sc_lcp_test_4/sc_lcp_route_points.gpkg
 # (lon -122.50..-107.10, lat 31.32..42.28) padded ~0.5 deg, so every route lies
 # inside the risk coverage and none loses an unpenalised stretch off the edge.
@@ -195,7 +229,7 @@ REGIONS = {
     "socal": {"label": "Southern California routing area",
               "xlim": (-123.0, -106.5), "ylim": (31.0, 42.5)},
     "tva":   {"label": "TVA coverage area",
-              "xlim": (-90.30, -82.55), "ylim": (33.05, 37.51)},
+              "xlim": (-90.45, -81.65), "ylim": (32.15, 37.51)},
 }
 
 # OUT_DIR holds the shared burnable caches (both field sources use the same
@@ -472,10 +506,14 @@ def plot_region(name, cfg, common, with_burnable):
         ax.add_patch(Rectangle((rx0, ry0), rx1 - rx0, ry1 - ry0, fill=False,
                                edgecolor="black", linewidth=1.6,
                                linestyle=(0, (6, 3)), zorder=5))
-        ax.text(rx0 + 0.1, ry1 + 0.1,
+        # Label above the box, or just inside its top edge when the box
+        # reaches the top of the map (TVA) and there is no room above.
+        above = ry1 + 0.4 < y1
+        ax.text(rx0 + 0.1, ry1 + 0.1 if above else ry1 - 0.1,
                 f"cutoff reference box (lon {rx0:g} to {rx1:g}, "
                 f"lat {ry0:g} to {ry1:g})",
-                fontsize=8.5, ha="left", va="bottom", zorder=6,
+                fontsize=8.5, ha="left", va="bottom" if above else "top",
+                zorder=6,
                 bbox=dict(facecolor="white", edgecolor="none", alpha=0.85,
                           pad=1.5))
 

@@ -92,6 +92,9 @@ PERCENTILES = [90, 95, 98]         # future percentile VALUES to compute
 # the SoCal values are deliberately unchanged, because SoCal's cutoffs are now
 # PINNED at these original-box values (PINNED_CUTOFFS in
 # regional_absolute_risk_maps.py) rather than re-derived on the bigger box.
+# Re-checked 2026-12-24 when the TVA coverage box was expanded to all model
+# buses: the TVA values are unchanged, because TVA is now pinned as well (to
+# its 230 kV-and-up reference box).
 ABS_THRESHOLDS = {
     "tva_low": 35.134499, "tva_medium": 38.780228, "tva_high": 40.775414,
     "socal_low": 98.709900, "socal_medium": 111.765953, "socal_high": 125.249133,
