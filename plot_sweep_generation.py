@@ -241,6 +241,15 @@ def change_figure(t, region):
     ax.set_title(f"{REGION_LABEL[region]}: new generation and storage built, "
                  f"change by technology (baseline builds {tot:,.0f} MW of "
                  "generation)", fontsize=10, color=TEXT, loc="left")
+    # right axis: the same change as a share of the baseline generation build
+    sec = ax.secondary_yaxis("right", functions=(lambda mw: 100 * mw / tot,
+                                                 lambda pc: pc * tot / 100))
+    sec.yaxis.set_major_formatter(
+        lambda v, _: f"{v:+.1f}%".replace("-", "−") if abs(v) > 1e-9 else "0%")
+    sec.tick_params(labelsize=8, colors=TEXT2)
+    sec.spines["right"].set_color("#9a9a9a")
+    sec.set_ylabel(f"change as % of baseline generation ({tot:,.0f} MW)",
+                   fontsize=8.5, color=TEXT)
     note = ("No change (< 1 MW) at any multiplier: " + ", ".join(still)
             + ".   " if still else "")
     note += ("Storage is power MW. x-axis: base = no penalty; the unlabeled "
