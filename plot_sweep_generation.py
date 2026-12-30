@@ -315,7 +315,8 @@ def change_map(R, p, region):
     loss = d_all[d_all.delta_mw < 0].delta_mw.sum()
     fig.text(0.04 / W, 1 - 0.06 / H,
              f"{REGION_LABEL[region]}: change in built generation by plant "
-             f"at ×{MAP_MULT:g}\nvs no-penalty baseline   "
+             f"when highest penalty class\ngets ×{MAP_MULT:g} cost multiplier, "
+             f"vs no-penalty baseline   "
              f"(+{gain:,.0f} / {loss:,.0f} MW)", fontsize=9.5, color=TEXT,
              ha="left", va="top")
     ax.tick_params(labelsize=8, colors=TEXT2, pad=2)
