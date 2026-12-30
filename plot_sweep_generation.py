@@ -95,9 +95,11 @@ TEXT2 = "#666666"
 # Blue and green are reserved for line status (built in both runs / added),
 # shared with plot_sweep_reroute_maps.py, so no technology uses them. Storage
 # (both regions) is brown; Nuclear (TVA only) and Gas GT (SoCal only) never
-# share a figure. Hydro and Gas CC never change (grey if so).
+# share a figure. Coal is charcoal and Hydro teal (both change in TVA, so they
+# need their own colors). Gas CC never changes (grey if so).
 TECH_COLOR = {"Storage": "#8c564b", "Gas CT": "#f47230", "Wind": "#6a4ce2",
-              "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Nuclear": "#ec4647"}
+              "Solar PV": "#f2a600", "Gas GT": "#ee7fac", "Nuclear": "#ec4647",
+              "Coal": "#333333", "Hydro": "#17a5a5"}
 OTHER_COLOR = "#7a7a7a"
 UPGRADE_DASH = (0, (3, 1.5))   # as on the reroute maps
 
